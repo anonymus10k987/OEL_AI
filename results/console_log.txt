@@ -12,10 +12,10 @@ Overrides: {}
 [tab_costmap_speed] Cost-map construction: NumPy vectorised vs plain Python loop (median time)
 Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
      grid   cells  vectorised_ms    loop_ms  speed-up
-    20x20     400       0.005473   0.042179  7.706130
-  100x100   10000       0.032916   0.970518 29.485151
-  400x400  160000       0.736365  17.260343 23.439929
-1000x1000 1000000       6.254605 125.745497 20.104467
+    20x20     400       0.005959   0.042741  7.172428
+  100x100   10000       0.033658   0.974685 28.958479
+  400x400  160000       0.759534  17.362773 22.859771
+1000x1000 1000000       6.419194 126.308945 19.676761
 
 [tab_twist_effect] Effect of the wind-drift twist on the state space and the optimal cost
 Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
@@ -52,22 +52,22 @@ Simple reflex agent: goal reached = False; stuck state pos=(11,5) delivered=110 
 [tab_algorithms_instance] All algorithms on instance 692e1f34 (Greedy and A* use TRM)
 Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
 algorithm status   cost  steps  expanded  generated  peak nodes stored  peak memory KB  runtime ms
-      BFS     ok 118.75     19      3208      10107               3794     1985.218750   11.359489
-      UCS     ok  98.75     20      4309      13448               5162     2708.289062   25.918345
-      DLS     ok 164.25     29      9179      29398               4557     1946.695312   26.151461
-      IDS     ok 118.75     19     30789     101389               3460     1772.992188   79.503547
-   Greedy     ok 120.25     19        19         66                115       48.296875    0.635522
-       A*     ok  98.75     20       735       2568               1372      768.960938    7.337649
+      BFS     ok 118.75     19      3208      10107               3794     1985.218750   11.351451
+      UCS     ok  98.75     20      4309      13448               5162     2708.289062   24.323453
+      DLS     ok 164.25     29      9179      29398               4557     1946.695312   26.475439
+      IDS     ok 118.75     19     30789     101389               3460     1772.992188   77.011232
+   Greedy     ok 120.25     19        19         66                115       48.296875    0.567460
+       A*     ok  98.75     20       735       2568               1372      768.960938    6.809259
 
 [tab_algorithms_ci] Algorithms over our instance + 20 seeded scenarios: mean ± 95% CI (solved runs)
 Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
 algorithm solved    path cost gap vs UCS %  nodes expanded    runtime ms peak memory KB
-      BFS  21/21 167.9 ± 36.8   30.0 ± 9.3     7115 ± 1772    21.5 ± 4.1     3083 ± 459
-      UCS  21/21 134.0 ± 33.6    0.0 ± 0.0     7973 ± 1877    40.9 ± 7.5     4392 ± 637
-      DLS  21/21 326.1 ± 76.8 147.1 ± 26.5    20375 ± 8833   53.6 ± 19.7     2505 ± 400
-      IDS  21/21 167.9 ± 36.8   30.0 ± 9.3 255299 ± 136122 589.0 ± 316.7     2616 ± 344
+      BFS  21/21 167.9 ± 36.8   30.0 ± 9.3     7115 ± 1772    21.1 ± 4.2     3083 ± 459
+      UCS  21/21 134.0 ± 33.6    0.0 ± 0.0     7973 ± 1877    41.4 ± 8.4     4392 ± 637
+      DLS  21/21 326.1 ± 76.8 147.1 ± 26.5    20375 ± 8833   52.9 ± 20.3     2505 ± 400
+      IDS  21/21 167.9 ± 36.8   30.0 ± 9.3 255299 ± 136122 588.2 ± 308.7     2616 ± 344
    Greedy  21/21 165.7 ± 36.2   27.0 ± 7.4         72 ± 33     1.2 ± 0.4       146 ± 55
-       A*  21/21 134.0 ± 33.6    0.0 ± 0.0      1478 ± 599    12.9 ± 4.4     1443 ± 418
+       A*  21/21 134.0 ± 33.6    0.0 ± 0.0      1478 ± 599    13.0 ± 4.6     1443 ± 418
 [figure] results/figures/fig_algorithms_ci.png
 
 [tab_heuristic_checks_instance] Heuristic checks on every reachable state/edge of instance 692e1f34
@@ -93,9 +93,9 @@ manhattan_farthest                                     0                        
 [tab_heuristics] A* with each heuristic: our instance and mean ± 95% CI over 21 cities
 Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
              heuristic  ours: expanded  ours: cost 21 cities: expanded 21 cities: runtime ms 21 cities: memory KB 21 cities: cost
- B1: Manhattan-nearest            2812       98.75         6206 ± 1588         56.12 ± 12.93           3794 ± 629    134.0 ± 33.6
-B2: Manhattan-farthest            2178       98.75         5137 ± 1410         47.86 ± 11.80           3375 ± 607    134.0 ± 33.6
-            TRM (ours)             735       98.75          1478 ± 599          13.01 ± 4.69           1443 ± 418    134.0 ± 33.6
+ B1: Manhattan-nearest            2812       98.75         6206 ± 1588         60.29 ± 16.36           3794 ± 629    134.0 ± 33.6
+B2: Manhattan-farthest            2178       98.75         5137 ± 1410         48.46 ± 11.72           3375 ± 607    134.0 ± 33.6
+            TRM (ours)             735       98.75          1478 ± 599          12.93 ± 4.47           1443 ± 418    134.0 ± 33.6
 
 [tab_inadmissible] Faster but inadmissible heuristics: plan quality gap vs optimal A*
 Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
@@ -110,29 +110,29 @@ Worst inadmissible case: S14-3f76a5 gap 32.29% (cost 115.75 vs 87.5)
 [tab_memory_limit] A* vs IDS under a memory cap on instance 692e1f34 (A* needs 1372 nodes)
 Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
 memory cap (nodes)    A* status  A* cost  A* expanded  A* peak nodes  IDS status  IDS cost  IDS expanded  IDS peak nodes  IDS runtime ms
-               500 memory_limit      NaN          205            507 node_budget       NaN       1500001             451     3492.932846
-              1000 memory_limit      NaN          483           1002 node_budget       NaN       1500001             954     3379.172513
-              2000           ok    98.75          735           1372          ok    118.75        114048            1955      243.437403
-              5000           ok    98.75          735           1372          ok    118.75         30789            3460       66.787637
-             10000           ok    98.75          735           1372          ok    118.75         30789            3460       67.082269
-             20000           ok    98.75          735           1372          ok    118.75         30789            3460       66.996756
-              none           ok    98.75          735           1372          ok    118.75         30789            3460       67.825899
+               500 memory_limit      NaN          205            507 node_budget       NaN       1500001             451     3449.361129
+              1000 memory_limit      NaN          483           1002 node_budget       NaN       1500001             954     3360.915580
+              2000           ok    98.75          735           1372          ok    118.75        114048            1955      233.944340
+              5000           ok    98.75          735           1372          ok    118.75         30789            3460       61.635710
+             10000           ok    98.75          735           1372          ok    118.75         30789            3460       63.803746
+             20000           ok    98.75          735           1372          ok    118.75         30789            3460       63.895304
+              none           ok    98.75          735           1372          ok    118.75         30789            3460       63.653196
 
 [tab_memory_pure_ids] Pure IDS (path memory only) vs A* on growing sub-problems
 Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
  stops  A* expanded  A* peak nodes  A* steps IDS(no table) status  IDS expanded  IDS peak nodes  IDS steps  IDS runtime ms
-     1            1              7         1                   ok             1               1        1.0        0.018327
-     2           39            173        10                   ok         17949               9        9.0       38.192917
-     3          735           1372        20          node_budget       1500001              13        NaN     2988.598149
+     1            1              7         1                   ok             1               1        1.0        0.016852
+     2           39            173        10                   ok         17949               9        9.0       37.008611
+     3          735           1372        20          node_budget       1500001              13        NaN     2942.668073
 free A*: 1372 nodes, free IDS: 3460 nodes
 
 [tab_ablation] Ablation of TRM: remove one component at a time (A*, mean ± 95% CI over 21 cities)
 Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
                  heuristic  ours: expanded  ours: cost 21 cities: expanded 21 cities: runtime ms 21 cities: memory KB 21 cities: cost
-                  TRM full             735       98.75          1478 ± 599          12.34 ± 4.46           1443 ± 418    134.0 ± 33.6
-            TRM - MST term            2161       98.75         4873 ± 1445          35.30 ± 9.15           3268 ± 664    134.0 ± 33.6
-TRM - terrain/obstacle map            1584       98.75         4094 ± 1207         41.21 ± 10.95           2884 ± 568    134.0 ± 33.6
-              neither (B1)            2812       98.75         6206 ± 1588         55.98 ± 13.01           3794 ± 629    134.0 ± 33.6
+                  TRM full             735       98.75          1478 ± 599          11.94 ± 4.21           1443 ± 418    134.0 ± 33.6
+            TRM - MST term            2161       98.75         4873 ± 1445          34.04 ± 8.84           3268 ± 664    134.0 ± 33.6
+TRM - terrain/obstacle map            1584       98.75         4094 ± 1207          39.40 ± 9.89           2884 ± 568    134.0 ± 33.6
+              neither (B1)            2812       98.75         6206 ± 1588         55.22 ± 12.45           3794 ± 629    134.0 ± 33.6
 
 === Twists ===
 
@@ -174,5 +174,5 @@ Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
         heavy_van             4              6376        ok         91.55     17       289
 priority_deadline             4              6337        ok         98.75     20      1158
 
-Done in 340.9 s
+Done in 338.6 s
 Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)

@@ -1,0 +1,312 @@
+\documentclass[conference,10pt]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\makeatletter\newcommand{\tinput}[1]{\@@input #1 }\makeatother
+\newsavebox{\fitbox}
+\newcommand{\fitout}{\ifdim\wd\fitbox>\columnwidth\resizebox{\columnwidth}{!}{\usebox{\fitbox}}\else\usebox{\fitbox}\fi}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage[font=footnotesize]{caption}
+\usepackage{cite}
+\usepackage{url}
+
+\definecolor{ieeeblue}{HTML}{1F4E9C}
+\captionsetup{labelfont={color=ieeeblue,bf},textfont={color=ieeeblue}}
+\newcommand{\groupstamp}{Amna Siddiqui (503743) $|$ Faiza Ilyas (506156) $|$ M.\ Abdullah (505231)}
+\newcommand{\tabstamp}{\par\vspace{3pt}{\color{ieeeblue}\scriptsize \groupstamp}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[C]{\color{ieeeblue}\scriptsize \groupstamp\quad--\quad\thepage}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\color{ieeeblue}\scriptsize \groupstamp\quad--\quad\thepage}}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\graphicspath{{../results/figures/}}
+
+\begin{document}
+
+\title{Autonomous Delivery Agent in a Foggy, Windy City: Search and a Terrain-Aware MST Heuristic}
+
+\author{\IEEEauthorblockN{Amna Siddiqui (503743), Faiza Ilyas (506156), M.\ Abdullah (505231)}
+\IEEEauthorblockA{CS-370 Artificial Intelligence -- Open Ended Lab\\
+Instance \texttt{692e1f34}}}
+
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+We model an autonomous delivery agent on our generated $20\times20$ city (instance \texttt{692e1f34}) with two assigned twists, wind drift and fog. Wind makes costs depend on direction and time and pushes the agent sideways on exposed terrain; fog hides terrain beyond a radius of two cells. We formulate the multi-stop delivery as one search problem whose state holds the position, the delivered set and the wind phase, implement BFS, UCS, DLS, IDS, Greedy and A* from scratch, and design TRM, a terrain-aware relaxed minimum-spanning-tree heuristic. We prove TRM admissible and consistent and verify it with zero violations on every reachable state of 21 cities. A* with TRM expands $5.4\times$ fewer nodes than UCS (1478 vs.\ 7973 on average) and $3.5$--$4.2\times$ fewer than two Manhattan baselines, while returning optimal plans. One command, \texttt{python run\_all.py}, reproduces every result.
+\end{abstract}
+
+\section{Introduction}
+A delivery agent starts at a depot and must visit every delivery stop at minimum travel cost. Cells have terrain costs, some are blocked, and two twists change the rules: \emph{wind drift} and \emph{fog (partial observability)}. Section~II models the problem (cost map, twists, PEAS, environment, agent type). Section~III gives the search formulation and the algorithms, Section~IV our heuristic and its proofs, and Section~V the experiments. The code exposes \texttt{plan(start, goals)} and \texttt{cost(a, b)} for reuse in the semester project.
+
+\section{Problem Modelling}
+\subsection{Instance and cost map}
+The instance is generated at run time by the instructor's \texttt{oel\_instance.py} from our CMS IDs: a $20\times20$ grid with obstacle density 0.203, terrain costs road~3, grass~4, mud~6, ford~7, start $(12,10)$ and stops $s_1=(11,5)$, $s_2=(13,10)$, $s_3=(6,3)$ (Fig.~\ref{fig:map}). A viva change is a line in \texttt{config.json} or a \texttt{--set} flag, followed by \texttt{python run\_all.py --quick} ($\approx$20\,s).
+
+The grid is a NumPy \texttt{int8} array ($-1$ = blocked). The cost map is one vectorised lookup, \texttt{cost = lut[clip(grid,0)]} with \texttt{inf} on blocked cells. Table~\ref{tab:speed} compares it with a Python double loop; the two outputs are asserted equal.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.82\columnwidth]{fig_instance_map.pdf}
+\caption{Instance \texttt{692e1f34}. Triangle: depot; numbered squares: stops; gray levels: terrain (cost in legend); black: blocked.}
+\label{fig:map}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Cost-map construction time (median)}
+\label{tab:speed}
+\begin{lrbox}{\fitbox}\begin{tabular}{lrrr}\toprule
+\tinput{generated/tab_costmap_speed.tex}
+\bottomrule\end{tabular}\end{lrbox}\fitout
+\tabstamp
+\end{table}
+
+\subsection{Twist 1: wind drift}
+The generator assigns the twist but no parameters, so we define them (all configurable). The wind direction follows a repeating schedule, one entry per time step (default E,E,S,S, period~4). Moving with the wind multiplies the entry cost by 0.75, against it by 1.5, across it by 1.0. A crosswind move into exposed terrain (grass or ford) drifts the agent one more cell downwind if that cell is free; the drift cell is entered (it can deliver a parcel) and costs its terrain cost $\times0.75$. The twist changes the cost function (direction- and time-dependent), the transition model (some moves land two cells away) and the state (the wind phase $t \bmod 4$ must be tracked). Table~\ref{tab:twist} shows its effect: four times as many states, 3860 drift transitions, and a 37\% higher optimal cost.
+
+\begin{table}[t]
+\centering
+\caption{Effect of wind drift on our instance}
+\label{tab:twist}
+\setlength{\tabcolsep}{3pt}
+\begin{lrbox}{\fitbox}\begin{tabular}{lrrrrr}\toprule
+\tinput{generated/tab_twist_effect.tex}
+\bottomrule\end{tabular}\end{lrbox}\fitout
+\tabstamp
+\end{table}
+
+\subsection{Twist 2: fog}
+The agent knows the stop coordinates (its manifest) but sees terrain only within Chebyshev radius $R=2$. It keeps a knowledge map $K$ as part of its internal state and plans on a \emph{belief world}: unseen cells are assumed free and cost either the cheapest terrain (optimistic) or the mean seen terrain (expected), with no drift. After each step it observes, and replans (in the spirit of~\cite{koenig}) when a newly seen cell lies on the remaining plan or the outcome differs from the prediction. Fog therefore changes both the agent's state (it includes $K$) and the planning cost function.
+
+\subsection{PEAS}
+\begin{table}[t]
+\centering
+\caption{PEAS description}
+\label{tab:peas}
+\footnotesize
+\begin{tabular}{p{0.2\columnwidth}p{0.7\columnwidth}}\toprule
+\textbf{Performance} & all stops delivered; total travel cost (terrain $\times$ wind factor, incl.\ drift) minimised; no blocked cell entered; few replans \\
+\textbf{Environment} & $20\times20$ grid, four terrains, obstacles, depot, 3 stops, wind schedule, fog \\
+\textbf{Actuators} & move N, S, E, W (wind may push one extra cell), drop parcel on entering a stop \\
+\textbf{Sensors} & GPS position, clock (wind phase), terrain/obstacle camera of radius 2, manifest of stop locations \\
+\bottomrule\end{tabular}
+\tabstamp
+\end{table}
+Table~\ref{tab:peas} lists the PEAS description including both twists.
+
+\subsection{Environment classification}
+\emph{Partially observable}: fog hides cells beyond radius 2 (with $R=\infty$ it would be fully observable). \emph{Deterministic}: the wind schedule is known and drift is a fixed rule, so the next state is fixed by state and action; the agent's uncertainty comes only from not knowing the map. \emph{Sequential}: every move changes position, delivered set and wind phase, which affects later moves. \emph{Static}: the map does not change while the agent deliberates; the wind advances only when the agent moves, so it is part of the state, not a dynamic environment. \emph{Discrete}: finite cells, four actions, discrete time. \emph{Single-agent}: no other agent acts in the OEL (the rival appears in the semester project). \emph{Known}: the rules (costs, wind, drift) are known to the agent.
+
+\subsection{Agent type}
+A \emph{model-based, goal-based} agent fits, using path cost as its utility. It needs a model (the knowledge map under fog, the wind phase, the delivered set) and a goal (all stops delivered) and has to plan ahead because the cheapest move now (a crosswind step into grass) can drift it away. A \emph{simple reflex} agent fails. Our reflex rule ``step to the first neighbour that is closer in Manhattan distance to the nearest undelivered stop, else to the first free neighbour'' delivers $s_2$ and $s_1$, then targets $s_3=(6,3)$ from $(11,5)$: $(10,5)$ is closer, but from $(10,5)$ the wall at $(9,5)$ blocks progress and the fallback move goes back to $(11,5)$. Having no memory, it oscillates between $(10,5)$ and $(11,5)$ forever (Fig.~\ref{fig:reflex}), while A* finishes with cost 98.75.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\columnwidth]{fig_reflex_failure.pdf}
+\caption{The simple reflex agent loops between (10,5) and (11,5); A*+TRM reaches all stops.}
+\label{fig:reflex}
+\end{figure}
+
+\section{Search Formulation and Algorithms}
+\textbf{State} $s=(p, m, \phi, x)$: cell $p$, bitmask $m$ of delivered stops, wind phase $\phi = t \bmod L$ where $L$ is the lcm of the twists' periods (4 here), and a tuple $x$ of slots for twists that need more memory (empty for our two twists). \textbf{Initial state}: $(\text{depot}, 0, 0, ())$. \textbf{Actions}: N, S, E, W into a free in-grid cell. \textbf{Transition}: the move is passed through each twist plug-in, which can rescale its cost, append a drift cell, or forbid it; every stop among the entered cells is marked delivered; $\phi \leftarrow (\phi+1) \bmod L$. \textbf{Step cost}: terrain cost of the entered cell times the wind factor, plus the drift cell cost. \textbf{Goal}: $m$ has all bits set. Our instance has 8912 reachable states and 27\,208 transitions.
+
+All six algorithms are written from scratch on this interface, following~\cite{aima,hart,korf}. BFS is a graph search with the goal test at generation (fewest moves). UCS, Greedy and A* share one best-first routine with a binary heap and lazy deletion; A* reopens a node when a cheaper path is found. DLS is a recursive depth-first search with path cycle checking and a transposition table storing the smallest depth at which each state was reached; its limit is $2\times$ the length of a Manhattan nearest-neighbour tour, chosen without solving. IDS calls DLS with limits $0,1,2,\dots$; its table can be capped at $M$ entries to bound memory. Each run records nodes expanded, peak nodes held (frontier plus reached table, or path plus table), runtime, and peak memory via \texttt{tracemalloc} in a separate run.
+
+\section{Heuristic: Terrain-aware Relaxed MST}
+Let $\alpha=\min(0.75, 1.5, 1.0)=0.75$ be the smallest wind factor and $w(v)=\alpha\, c(v)$ a lower bound on the cost of entering cell $v$. In the \emph{relaxed grid} (same obstacles, entering $v$ costs $w(v)$, no wind direction, no drift, no fog) let $D(a\to b)$ be the cheapest path cost, computed exactly for every cell by one backward Dijkstra run per stop. With $U$ the undelivered stops and $\bar D(a,b)=\min(D(a\to b),D(b\to a))$,
+\begin{equation}
+h_{\mathrm{TRM}}(s) = \min_{u\in U} D(p\to u) + \mathrm{MST}_{\bar D}(U),
+\end{equation}
+where the MST weight is computed by Prim's algorithm and cached per mask. TRM differs from textbook heuristics in two ways: its distances are obstacle- and terrain-aware and exact in the relaxed grid, and it lower-bounds the whole remaining tour, not one leg.
+
+\begin{lemma}
+Every move that enters cells $v_1,\dots,v_k$ ($k\in\{1,2\}$) costs at least $\sum_i w(v_i)$.
+\end{lemma}
+\begin{proof}
+The intended cell costs $c(v_1)f$ with $f\in\{0.75,1,1.5\}$, so at least $\alpha c(v_1)$; a drift cell costs $0.75\,c(v_2)\ge\alpha c(v_2)$.
+\end{proof}
+
+\begin{theorem}[Admissibility]
+$h_{\mathrm{TRM}}(s)\le h^*(s)$ for every state $s$.
+\end{theorem}
+\begin{proof}
+An optimal plan from $s$ enters a sequence of 4-adjacent cells and, by the lemma, costs at least the relaxed cost of that cell sequence. Let the stops in $U$ be first entered in order $u_1,\dots,u_r$. The prefix up to $u_1$ costs $\ge D(p\to u_1)\ge\min_u D(p\to u)$. Each segment $u_j\to u_{j+1}$ costs $\ge D(u_j\to u_{j+1})\ge\bar D(u_j,u_{j+1})$. These segments form a path that spans $U$, whose weight is at least the MST weight. Adding the disjoint parts gives $h^*(s)\ge h_{\mathrm{TRM}}(s)$.
+\end{proof}
+
+\begin{theorem}[Consistency]
+For every transition $s\to s'$ with cost $c$, $h_{\mathrm{TRM}}(s)\le c+h_{\mathrm{TRM}}(s')$.
+\end{theorem}
+\begin{proof}
+Let the move enter cells ending at $p'$. If no stop is delivered, $U$ and the MST are unchanged, and $D(p\to u)\le c + D(p'\to u)$ for every $u$ (triangle inequality plus the lemma), so the min term cannot drop by more than $c$. If stop $g$ is delivered, split $c=c_1+c_2$, where $c_1$ is the cost up to entering $g$ and $c_2$ the rest of the move (0 if $g=p'$). By the lemma, $\min_u D(p\to u)\le D(p\to g)\le c_1$. Attaching $g$ to a tree of $U\setminus\{g\}$ gives $\mathrm{MST}(U)\le \mathrm{MST}(U\setminus\{g\})+\min_{u\ne g}D(g\to u)$, and $D(g\to u)\le c_2 + D(p'\to u)$. Summing gives $h(s)\le c + h(s')$; a move that delivers two stops applies the argument twice.
+\end{proof}
+
+\textbf{Numerical check.} For every reachable state of our instance and of 20 scenarios we computed the exact $h^*$ by a multi-source Dijkstra from all goal states on the reversed state graph, and tested every edge for consistency (Table~\ref{tab:checks}). TRM has no violations and is the tightest admissible heuristic ($h/h^*=0.69$). The inadmissible \emph{sum-relaxed} heuristic ($\sum_{u\in U} D(p\to u)$) violates both properties.
+
+\begin{table}[t]
+\centering
+\caption{Heuristic checks over every state and edge of 21 cities}
+\label{tab:checks}
+\setlength{\tabcolsep}{4pt}
+\begin{lrbox}{\fitbox}\begin{tabular}{lrrl}\toprule
+\tinput{generated/tab_heuristic_checks_all.tex}
+\bottomrule\end{tabular}\end{lrbox}\fitout
+\tabstamp
+\end{table}
+
+\section{Experiments}
+\subsection{Setup}
+We use our instance plus 20 scenarios seeded with \texttt{sha256}(sorted CMS IDs, ``scenario'', $i$), built with the generator's recipe (grid 20--24, 3--4 stops, same twists). Budgets are $1.5\times10^6$ expansions and 60\,s per run (no run hit them in the main comparison). Means are reported with 95\% Student-$t$ confidence intervals. Hardware: one CPU core, Python 3.
+
+\subsection{All algorithms}
+Table~\ref{tab:inst} shows our instance and Table~\ref{tab:ci} the 21 cities. UCS and A* are always optimal; BFS and IDS minimise moves and pay 30\% more on average; DLS returns long, costly plans; Greedy is fastest but 27\% worse. A* with TRM expands $5.4\times$ fewer nodes than UCS and uses $3\times$ less memory. IDS has the lowest node storage of the complete algorithms but re-expands $\approx$170$\times$ more nodes than A*. Fig.~\ref{fig:routes} shows the routes of A*, BFS and Greedy: A* accepts one extra move (20 vs.\ 19) to use cheaper terrain and favourable wind, saving 17\% over BFS.
+
+\begin{table}[t]
+\centering
+\caption{All algorithms on instance 692e1f34 (Greedy, A$^*$ use TRM)}
+\label{tab:inst}
+\setlength{\tabcolsep}{3pt}
+\begin{lrbox}{\fitbox}\begin{tabular}{lrrrrrr}\toprule
+\tinput{generated/tab_algorithms_instance.tex}
+\bottomrule\end{tabular}\end{lrbox}\fitout
+\tabstamp
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{21 cities: mean $\pm$ 95\% CI (all runs solved)}
+\label{tab:ci}
+\setlength{\tabcolsep}{2pt}
+\footnotesize
+\begin{lrbox}{\fitbox}\begin{tabular}{llllll}\toprule
+\tinput{generated/tab_algorithms_ci.tex}
+\bottomrule\end{tabular}\end{lrbox}\fitout
+\tabstamp
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.82\columnwidth]{fig_routes.pdf}
+\caption{Routes found by A*, BFS and Greedy on our instance.}
+\label{fig:routes}
+\end{figure}
+
+\subsection{Heuristic vs.\ baselines and ablation}
+Baselines are B1, Manhattan distance to the nearest undelivered stop, and B2, to the farthest one, both scaled by the cheapest possible cell cost $\alpha\,c_{\min}=2.25$. Table~\ref{tab:heur} shows that all three give optimal plans, but TRM expands 3.5--4.2$\times$ fewer nodes and runs about $4\times$ faster. The ablation (Table~\ref{tab:abl}) removes one component at a time: without the MST term A* expands $3.3\times$ more nodes, and with Manhattan instead of relaxed-grid distances $2.8\times$ more. Both components matter, and they work together: either alone is about as weak as B2.
+
+\begin{table}[t]
+\centering
+\caption{A* with each heuristic (21 cities, mean $\pm$ 95\% CI)}
+\label{tab:heur}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{lrbox}{\fitbox}\begin{tabular}{lrlll}\toprule
+\tinput{generated/tab_heuristics.tex}
+\bottomrule\end{tabular}\end{lrbox}\fitout
+\tabstamp
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Ablation of TRM (A*)}
+\label{tab:abl}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{lrbox}{\fitbox}\begin{tabular}{lrll}\toprule
+\tinput{generated/tab_ablation.tex}
+\bottomrule\end{tabular}\end{lrbox}\fitout
+\tabstamp
+\end{table}
+
+\subsection{Inadmissible heuristic}
+Table~\ref{tab:inad} compares A*+TRM with faster but inadmissible choices. The sum-relaxed heuristic counts shared road once per stop. It returns a worse plan on 10 of 21 cities; the worst case, scenario S14, costs 115.75 instead of 87.5, a \textbf{32.3\% gap} (Fig.~\ref{fig:inad}): it is pulled toward the centre of the stops and commits to a bad order. Weighted A* ($w=3$) expands $17\times$ fewer nodes but 7.6\% worse on average (14.2\% on our instance).
+
+\begin{table}[t]
+\centering
+\caption{Inadmissible heuristics vs.\ optimal A*}
+\label{tab:inad}
+\setlength{\tabcolsep}{2pt}
+\footnotesize
+\begin{lrbox}{\fitbox}\begin{tabular}{lrrlrl}\toprule
+\tinput{generated/tab_inadmissible.tex}
+\bottomrule\end{tabular}\end{lrbox}\fitout
+\tabstamp
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\columnwidth]{fig_inadmissible_route.pdf}
+\caption{Worst case of the inadmissible sum heuristic (scenario S14).}
+\label{fig:inad}
+\end{figure}
+
+\subsection{IDS vs.\ A* under a memory limit}
+We cap the number of nodes held in memory (Table~\ref{tab:mem}). A* needs 1372 nodes on our instance and fails immediately below that. IDS keeps working with its table capped to the limit: at 2000 nodes it still finds its (fewest-moves) plan with $3.7\times$ more expansions; at 1000 and 500 it degrades towards path-only search and exceeds the $1.5\times10^6$-expansion budget. Pure path-only IDS (memory $\le$ depth) solves the 1- and 2-stop sub-problems with at most 9 stored nodes but 17\,949 expansions for 9 moves versus 39 for A*, and cannot finish the 3-stop problem within budget. IDS trades exponential time for linear memory; A* trades memory for speed.
+
+\begin{table}[t]
+\centering
+\caption{A* vs.\ IDS under a cap on stored nodes (our instance)}
+\label{tab:mem}
+\setlength{\tabcolsep}{2pt}
+\footnotesize
+\begin{lrbox}{\fitbox}\begin{tabular}{lllllrr}\toprule
+\tinput{generated/tab_memory_limit.tex}
+\bottomrule\end{tabular}\end{lrbox}\fitout
+\tabstamp
+\end{table}
+
+\subsection{Price of fog}
+The online agent (A*+TRM with replanning) is compared with the full-map plan (Table~\ref{tab:fog}, Fig.~\ref{fig:fog}). All runs deliver every parcel. With $R=2$ the realised cost is 20.6\% higher on average (1.0\% on our instance) with 28 replans; the price falls to 4\% at $R=5$. Assuming unseen cells cost the mean seen terrain (``expected'') is consistently better than the optimistic assumption, because the agent stops counting on cheap unknown shortcuts.
+
+\begin{table}[t]
+\centering
+\caption{Fog radius sweep (21 cities, mean $\pm$ 95\% CI)}
+\label{tab:fog}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{lrbox}{\fitbox}\begin{tabular}{lrlll}\toprule
+\tinput{generated/tab_fog_ci.tex}
+\bottomrule\end{tabular}\end{lrbox}\fitout
+\tabstamp
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{fig_fog_sweep.pdf}
+\caption{Extra cost caused by fog as a function of the visibility radius.}
+\label{fig:fog}
+\end{figure}
+
+\subsection{Third twist}
+Twists are plug-ins that may rescale, redirect or forbid a move and may add a clock period or a state slot. Three candidates are implemented and switched on with \texttt{--third} (Table~\ref{tab:third}): \emph{tidal fords} (fords flood during phases 3--5 of a 6-step tide), \emph{heavy van} (cost grows with load and a loaded van resists drift) and \emph{priority deadline} (one stop within 15 moves). None makes a cell cheaper than $w(v)$, so TRM stays admissible. The group's choice will be confirmed with the instructor.
+
+\begin{table}[t]
+\centering
+\caption{Candidate third twists on our instance (A*+TRM)}
+\label{tab:third}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{lrbox}{\fitbox}\begin{tabular}{lrrrrr}\toprule
+\tinput{generated/tab_third_twist_options.tex}
+\bottomrule\end{tabular}\end{lrbox}\fitout
+\tabstamp
+\end{table}
+
+\section{Conclusion}
+Wind drift and fog turn a grid path problem into a time-dependent, partially observable multi-stop search. Our TRM heuristic is provably admissible and consistent, has no violations on 21 cities, and makes A* $5.4\times$ cheaper than UCS while keeping plans optimal. IDS is the right choice only under a tight memory cap, and inadmissible heuristics buy speed at up to 32\% extra cost. The same planner, exposed as \texttt{plan} and \texttt{cost}, is the core of our semester project. Code and all results: \url{https://github.com/anonymus10k987/OEL_AI} (\texttt{python run\_all.py}).
+
+\begin{thebibliography}{1}
+\bibitem{aima} S.~Russell and P.~Norvig, \emph{Artificial Intelligence: A Modern Approach}, 4th~ed. Pearson, 2021.
+\bibitem{hart} P.~E. Hart, N.~J. Nilsson, and B.~Raphael, ``A formal basis for the heuristic determination of minimum cost paths,'' \emph{IEEE Trans. Syst. Sci. Cybern.}, vol.~4, no.~2, pp.~100--107, 1968.
+\bibitem{korf} R.~E. Korf, ``Depth-first iterative-deepening: An optimal admissible tree search,'' \emph{Artif. Intell.}, vol.~27, no.~1, pp.~97--109, 1985.
+\bibitem{koenig} S.~Koenig and M.~Likhachev, ``Fast replanning for navigation in unknown terrain,'' \emph{IEEE Trans. Robot.}, vol.~21, no.~3, pp.~354--363, 2005.
+\end{thebibliography}
+
+\end{document}

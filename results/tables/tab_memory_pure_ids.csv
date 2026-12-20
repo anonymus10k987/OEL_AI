@@ -1,5 +1,5 @@
 # Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
 stops,A* expanded,A* peak nodes,A* steps,IDS(no table) status,IDS expanded,IDS peak nodes,IDS steps,IDS runtime ms
-1,1,7,1,ok,1,1,1.0,0.01832700002069032
-2,39,173,10,ok,17949,9,9.0,38.19291699994665
-3,735,1372,20,node_budget,1500001,13,,2988.5981489999267
+1,1,7,1,ok,1,1,1.0,0.016852000044309534
+2,39,173,10,ok,17949,9,9.0,37.0086109999761
+3,735,1372,20,node_budget,1500001,13,,2942.66807300005

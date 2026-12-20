@@ -22,7 +22,7 @@ os.chdir(ROOT)
 
 from deliveryagent.instance import load_config, load_instance  # noqa: E402
 from deliveryagent.twists import build_twists  # noqa: E402
-from experiments import exp_part_a, exp_search, exp_twists  # noqa: E402
+from experiments import exp_part_a, exp_search, exp_twists, latex_tables  # noqa: E402
 from experiments.common import flush_log, log  # noqa: E402
 
 
@@ -59,6 +59,8 @@ def main():
     exp_part_a.run(inst, stamp)
     exp_search.run(inst, cfg, stamp)
     exp_twists.run(inst, cfg, stamp)
+    if not args.quick:
+        latex_tables.run()                         # refresh the report's tables
     log(f"\nDone in {time.time() - t0:.1f} s")
     log(stamp)
     flush_log(stamp)

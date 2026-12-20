@@ -68,7 +68,7 @@ Switch on with `--third <name>` or `twists.third_twist.name` in config.json.
 | Code (env, twists, 6 algorithms, heuristics, API) | done, tests pass |
 | Experiments + figures (run_all.py) | done |
 | Third twist | waiting for group choice + approval |
-| IEEE report | in progress (report/) |
+| IEEE report | draft done: report/main.pdf (5 pages), tables auto-generated from results/ by run_all.py; recompile with `cd report && pdflatex main.tex` (twice) |
 | Semester project | not started |
 
 ## 8. Key results (full run)

@@ -67,9 +67,9 @@ def reflex_demo(inst, stamp):
 
 
 def instance_map(inst, stamp, wind=None):
-    fig, ax = plt.subplots(figsize=(3.4, 3.5))
+    fig, ax = plt.subplots(figsize=(3.4, 3.7))
     draw_grid(ax, inst.grid, inst.start, inst.stops)
-    terrain_legend(ax, inst.terrain_cost, loc="upper right")
+    terrain_legend(ax, inst.terrain_cost, loc="upper center", anchor=(0.5, -0.13), ncol=5)
     ax.set_title(f"Instance {inst.instance_id}: {inst.n}x{inst.n}, start {inst.start}")
     save_fig(fig, "fig_instance_map", stamp)
 

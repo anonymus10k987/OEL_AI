@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 from matplotlib.colors import ListedColormap  # noqa: E402
 from matplotlib.patches import Patch  # noqa: E402
+from matplotlib import patheffects as pe  # noqa: E402
 
 BLUE = "#1f4e9c"
 GRAYS = ["#ffffff", "#d9d9d9", "#a6a6a6", "#6e6e6e"]          # road, grass, mud, ford
@@ -20,8 +21,8 @@ plt.rcParams.update({
 })
 
 
-def add_stamp(fig, stamp, y=0.005):
-    fig.text(0.5, y, stamp, ha="center", va="bottom", fontsize=6.5, color=BLUE)
+def add_stamp(fig, stamp, y=-0.01):
+    fig.text(0.5, y, stamp, ha="center", va="top", fontsize=6.5, color=BLUE)
 
 
 def draw_grid(ax, grid, start, stops, terrain_cost=None, known=None, show_ids=True):
@@ -48,13 +49,14 @@ def draw_grid(ax, grid, start, stops, terrain_cost=None, known=None, show_ids=Tr
     ax.set_ylabel("row")
 
 
-def terrain_legend(ax, terrain_cost, loc="upper left", extra=()):
+def terrain_legend(ax, terrain_cost, loc="upper left", extra=(), anchor=None, ncol=1):
     names = ["road", "grass", "mud", "ford"]
     handles = [Patch(facecolor=GRAYS[i], edgecolor="black", linewidth=0.4,
                      label=f"{t} ({terrain_cost[t]})") for i, t in enumerate(names)]
     handles.append(Patch(facecolor="black", label="blocked"))
     handles.extend(extra)
-    ax.legend(handles=handles, loc=loc, framealpha=0.9, fontsize=6.5)
+    ax.legend(handles=handles, loc=loc, framealpha=0.9, fontsize=6.5, bbox_to_anchor=anchor, ncol=ncol,
+              columnspacing=0.8, handlelength=1.2)
 
 
 def draw_route(ax, cells, k=0, label=None, offset=0.0):
@@ -62,7 +64,8 @@ def draw_route(ax, cells, k=0, label=None, offset=0.0):
     cc = np.array([c[1] for c in cells]) + offset
     ls, mk = LINESTYLES[k % len(LINESTYLES)]
     ax.plot(cc, rr, linestyle=ls, color=LINECOLORS[k % len(LINECOLORS)], linewidth=1.3,
-            marker=mk, markersize=2.2, label=label, zorder=5)
+            marker=mk, markersize=2.2, label=label, zorder=5,
+            path_effects=[pe.Stroke(linewidth=2.8, foreground="white"), pe.Normal()])
 
 
 def bar_with_ci(ax, labels, means, halves, ylabel, log=False, hatches=None):
