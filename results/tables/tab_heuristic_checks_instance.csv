@@ -1,0 +1,8 @@
+# Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
+heuristic,states,edges,admissibility violations,consistency violations,mean h/h*
+manhattan_nearest,8912,27208,0,0,0.3165261597627614
+manhattan_farthest,8912,27208,0,0,0.39904467225028994
+trm,8912,27208,0,0,0.6722964542197363
+trm_no_mst,8912,27208,0,0,0.4623239471176412
+trm_manhattan,8912,27208,0,0,0.464133886511485
+sum_relaxed,8912,27208,1241,3708,0.77852984006202
