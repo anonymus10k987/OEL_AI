@@ -85,6 +85,7 @@ def run_online(inst, fog, twists_factory, planner, max_steps=2000):
         known[st] = True
     total_cost, steps, replans, nodes, plan_time = 0.0, 0, 0, 0, 0.0
     traj = [inst.start]
+    actions = []
     plan, plan_cells = [], []
     while not true_prob.is_goal(s) and steps < max_steps:
         if not plan:
@@ -105,6 +106,7 @@ def run_online(inst, fog, twists_factory, planner, max_steps=2000):
         a = plan.pop(0)
         exp_state = predicted.pop(0)
         s_new, c = true_prob.step(s, a)
+        actions.append(a)
         total_cost += c
         steps += 1
         traj.extend(true_prob.path_cells(s, [a])[1:])
@@ -115,4 +117,4 @@ def run_online(inst, fog, twists_factory, planner, max_steps=2000):
             plan = []
     return {"solved": true_prob.is_goal(s), "cost": total_cost, "steps": steps,
             "replans": replans - 1 if replans else 0, "plans": replans, "expanded": nodes,
-            "plan_time": plan_time, "trajectory": traj, "known_fraction": float(known.mean())}
+            "plan_time": plan_time, "trajectory": traj, "actions": actions, "known_fraction": float(known.mean())}

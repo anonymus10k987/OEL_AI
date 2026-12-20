@@ -81,20 +81,93 @@ def terrain_legend(ax, terrain_cost, loc="upper left", extra=(), anchor=None, nc
               columnspacing=0.8, handlelength=1.2, frameon=False)
 
 
-def draw_route(ax, cells, k=0, label=None, offset=0.0):
+def route_geometry(problem, actions, s0=None):
+    """Cells visited by an action sequence, with the wind-drift segments and the waits marked.
+
+    Segment j joins cells[j] -> cells[j+1]. A drift move adds two cells; its second segment is the push.
+    """
+    s = problem.initial() if s0 is None else s0
+    cells = [problem.world.cell(s[0])]
+    drift, waits = set(), {}
+    for a in actions:
+        c = problem.path_cells(s, [a])
+        if a == "wait":
+            waits[cells[-1]] = waits.get(cells[-1], 0) + 1
+        elif len(c) > 2:
+            drift.add(len(cells))
+        cells += c[1:]
+        s, _ = problem.step(s, a)
+    return {"cells": cells, "drift": drift, "waits": waits, "actions": len(actions),
+            "n_wait": sum(waits.values()), "n_drift": len(drift)}
+
+
+def _lane_points(cells, base, lane=0.09):
+    """Shift every segment to its right-hand side, so a back-and-forth trip shows as two parallel lines."""
+    P = np.array(cells, dtype=float)
+    segs = np.diff(P, axis=0)
+    norms = np.zeros_like(segs)
+    for j, (dr, dc) in enumerate(segs):
+        L = abs(dr) + abs(dc)
+        if L:
+            norms[j] = np.array([dc, -dr]) / L        # right-hand normal in (row, col)
+    V = P.copy()
+    for j in range(len(P)):
+        nb = [norms[i] for i in (j - 1, j) if 0 <= i < len(segs)]
+        V[j] += (sum(nb) / max(len(nb), 1)) * lane + base
+    return V
+
+
+def draw_route(ax, route, k=0, label=None, offset=0.0):
+    """route: a list of cells, or the dict from route_geometry (then drift and waits are drawn too)."""
+    if not isinstance(route, dict):
+        route = {"cells": list(route), "drift": set(), "waits": {}}
     st = ROUTE_STYLES[k % len(ROUTE_STYLES)]
-    rr = np.array([c[0] for c in cells], dtype=float) + offset
-    cc = np.array([c[1] for c in cells], dtype=float) + offset
-    ax.plot(cc, rr, linestyle=st["ls"], color=st["color"], linewidth=st["lw"], label=label, zorder=5 + k * 0.1,
+    cells = route["cells"]
+    V = _lane_points(cells, offset)
+    rr, cc = V[:, 0], V[:, 1]
+    used = getattr(ax, "_route_extras", set())
+    # normal segments as one line (so the dash pattern is continuous), drift segments drawn separately
+    keep = np.ones(len(cells), dtype=bool)
+    xs, ys = [], []
+    for j in range(len(cells) - 1):
+        if j in route["drift"]:
+            xs += [np.nan]; ys += [np.nan]
+            continue
+        if not xs or np.isnan(xs[-1]) or xs[-1] != cc[j] or ys[-1] != rr[j]:
+            xs += [cc[j]]; ys += [rr[j]]
+        xs += [cc[j + 1]]; ys += [rr[j + 1]]
+    ax.plot(xs, ys, linestyle=st["ls"], color=st["color"], linewidth=st["lw"], label=label, zorder=5 + k * 0.1,
             solid_capstyle="round", solid_joinstyle="round")
-    # direction arrows every few segments
-    for j in range(2, len(cells) - 1, 6):
-        ax.annotate("", xy=(cc[j + 1], rr[j + 1]), xytext=(cc[j], rr[j]),
-                    arrowprops=dict(arrowstyle="-|>", color=st["color"], lw=0, mutation_scale=7), zorder=6)
+    for j in route["drift"]:
+        ax.annotate("", xy=(cc[j + 1], rr[j + 1]), xytext=(cc[j], rr[j]), zorder=6,
+                    arrowprops=dict(arrowstyle="-|>", color=st["color"], lw=1.0, ls=(0, (1, 1)), mutation_scale=8))
+        used.add("drift")
+    # one small arrowhead on every other ordinary segment shows the direction of travel
+    for j in range(0, len(cells) - 1, 2):
+        if j in route["drift"] or (rr[j] == rr[j + 1] and cc[j] == cc[j + 1]):
+            continue
+        mx, my = (cc[j] + cc[j + 1]) / 2, (rr[j] + rr[j + 1]) / 2
+        ax.annotate("", xy=(mx + (cc[j + 1] - cc[j]) * 0.12, my + (rr[j + 1] - rr[j]) * 0.12), xytext=(mx, my),
+                    arrowprops=dict(arrowstyle="-|>", color=st["color"], lw=0, mutation_scale=6.5), zorder=6)
+    for (r, c), n in route["waits"].items():
+        ax.annotate(f"W{n}" if n > 1 else "W", xy=(c + offset, r + offset), xytext=(c + offset + 0.55, r + offset - 0.55),
+                    fontsize=5.5, color=st["color"], ha="center", va="center", zorder=8,
+                    bbox=dict(boxstyle="round,pad=0.15", fc="white", ec=st["color"], lw=0.6),
+                    arrowprops=dict(arrowstyle="-", color=st["color"], lw=0.5))
+        used.add("wait")
+    ax._route_extras = used
 
 
 def route_legend(ax, ncol=2):
+    from matplotlib.lines import Line2D
     h, l = ax.get_legend_handles_labels()
+    used = getattr(ax, "_route_extras", set())
+    if "drift" in used:
+        h.append(Line2D([], [], color="#555555", lw=1.0, ls=(0, (1, 1)), marker=">", markersize=3.5))
+        l.append("pushed by wind")
+    if "wait" in used:
+        h.append(Line2D([], [], ls="none", marker="s", markersize=5, markerfacecolor="white", markeredgecolor="#555555"))
+        l.append("W$n$ = waited $n$ steps")
     h += marker_handles()
     l += [x.get_label() for x in marker_handles()]
     ax.legend(h, l, loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=ncol, frameon=False, fontsize=6.8,
@@ -114,3 +187,13 @@ def bar_with_ci(ax, labels, means, halves, ylabel, log=False, hatches=None):
         ax.set_yscale("log")
     ax.grid(axis="y", color="#d0d0d0", linewidth=0.4)
     ax.set_axisbelow(True)
+
+
+def route_text(g):
+    """Legend text for a route: actions, with waits and wind pushes spelled out."""
+    extra = []
+    if g["n_wait"]:
+        extra.append(f"{g['n_wait']} wait" + ("s" if g["n_wait"] > 1 else ""))
+    if g["n_drift"]:
+        extra.append(f"{g['n_drift']} push" + ("es" if g["n_drift"] > 1 else ""))
+    return f"{g['actions']} actions" + (f" ({', '.join(extra)})" if extra else "")

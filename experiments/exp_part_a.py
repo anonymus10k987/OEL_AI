@@ -9,7 +9,7 @@ from deliveryagent.instance import TERRAINS, cost_map_loop, cost_map_vectorised,
 from deliveryagent.reflex import run_reflex
 from deliveryagent.twists.tidal import TidalFords
 from deliveryagent.twists.wind import WindDrift
-from deliveryagent.viz import draw_grid, draw_route, plt, route_legend, terrain_legend
+from deliveryagent.viz import draw_grid, draw_route, plt, route_geometry, route_legend, route_text, terrain_legend
 from deliveryagent.world import DeliveryProblem, World
 
 from .common import df, log, save_fig, save_table
@@ -53,7 +53,8 @@ def twist_effect(inst):
 
 def reflex_demo(inst, stamp):
     P, _ = build_problem(inst)
-    ok, cells, s = run_reflex(P, max_steps=60)
+    acts = []
+    ok, cells, s = run_reflex(P, max_steps=60, actions_out=acts)
     # detect the loop: last 10 cells
     loop = cells[-6:]
     log(f"Simple reflex agent: goal reached = {ok}; stuck state {P.describe_state(s)}; last cells {loop}")
@@ -61,8 +62,15 @@ def reflex_demo(inst, stamp):
     r = S.astar(P)
     fig, ax = plt.subplots(figsize=(3.4, 3.9))
     draw_grid(ax, inst.grid, inst.start, inst.stops)
-    draw_route(ax, cells[:14], 0, "simple reflex (loops)")
-    draw_route(ax, P.path_cells(P.initial(), r.actions), 1, f"A* + TRM (cost {r.cost:g})", offset=0.12)
+    n_show = 14                                   # enough actions to show two trips round the loop
+    g0, g1 = route_geometry(P, acts[:n_show]), route_geometry(P, r.actions)
+    assert g0["cells"] == cells[:len(g0["cells"])]
+    a, b = cells[-1], cells[-2]
+    draw_route(ax, g0, 0, f"simple reflex: stuck between {b} and {a}", offset=-0.11)
+    draw_route(ax, g1, 1, f"A* + TRM: cost {r.cost:g}, {route_text(g1)}", offset=0.11)
+    ax.annotate("loops here\nforever", xy=(5, 10.5), xytext=(1.2, 8.2), fontsize=6.5, ha="center",
+                bbox=dict(boxstyle="round,pad=0.2", fc="white", ec="black", lw=0.6),
+                arrowprops=dict(arrowstyle="->", color="black", lw=0.7), zorder=9)
     route_legend(ax)
     ax.set_title("Simple reflex agent vs goal-based A*")
     save_fig(fig, "fig_reflex_failure", stamp)

@@ -8,7 +8,7 @@ It has no memory, so it cannot know it has been here before.
 """
 
 
-def run_reflex(problem, max_steps=200):
+def run_reflex(problem, max_steps=200, actions_out=None):
     W = problem.world
     s = problem.initial()
     cells = [W.cell(s[0])]
@@ -24,5 +24,7 @@ def run_reflex(problem, max_steps=200):
                   if abs(tr - W.cell(x[1][0])[0]) + abs(tc - W.cell(x[1][0])[1]) < here]
         a, s2, _ = (better or succ)[0]
         cells.extend(problem.path_cells(s, [a])[1:])
+        if actions_out is not None:
+            actions_out.append(a)
         s = s2
     return problem.is_goal(s), cells, s

@@ -11,7 +11,7 @@ from deliveryagent.scenarios import make_scenario
 from deliveryagent.stats import fmt, mean_ci
 from deliveryagent.twists import twist_factory
 from deliveryagent.twists.fog import Fog, run_online
-from deliveryagent.viz import draw_grid, draw_route, plt, route_legend
+from deliveryagent.viz import draw_grid, draw_route, plt, route_geometry, route_legend, route_text
 
 from .common import df, log, save_fig, save_table
 
@@ -71,8 +71,11 @@ def fog_sweep(inst, cfg, stamp):
         known[rr, cc] = True
     fig, ax = plt.subplots(figsize=(3.4, 3.9))
     draw_grid(ax, inst.grid, inst.start, inst.stops, known=known)
-    draw_route(ax, P.path_cells(P.initial(), r.actions), 0, f"full map: cost {r.cost:g}")
-    draw_route(ax, out["trajectory"], 1, f"fog r={fog.radius}: cost {out['cost']:g}, {out['replans']} replans", offset=0.15)
+    g0, g1 = route_geometry(P, r.actions), route_geometry(P, out["actions"])
+    assert g1["cells"] == out["trajectory"], "drawn fog route must match the executed trajectory"
+    draw_route(ax, g0, 0, f"full map: cost {r.cost:g}, {route_text(g0)}", offset=-0.11)
+    draw_route(ax, g1, 1, f"fog r={fog.radius}: cost {out['cost']:g}, {route_text(g1)}, {out['replans']} replans",
+               offset=0.11)
     from matplotlib.patches import Patch
     ax.add_artist(ax.legend(handles=[Patch(facecolor="white", edgecolor="#9a9a9a", hatch="....", label="never seen")],
                             loc="upper right", fontsize=6.5, framealpha=0.95))

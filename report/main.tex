@@ -48,7 +48,7 @@ A delivery agent starts at a depot and must visit every delivery stop at minimum
 
 \section{Problem Modelling}
 \subsection{Instance and cost map}
-The instance is generated at run time by the instructor's \texttt{oel\_instance.py} from our CMS IDs: a $20\times20$ grid with obstacle density 0.203, terrain costs road~3, grass~4, mud~6, ford~7, start $(12,10)$ and stops $s_1=(11,5)$, $s_2=(13,10)$, $s_3=(6,3)$ (Fig.~\ref{fig:map}). A viva change is a line in \texttt{config.json} or a \texttt{--set} flag, followed by \texttt{python run\_all.py --quick} ($\approx$20\,s).
+The instance is generated at run time by the instructor's \texttt{oel\_instance.py} from our CMS IDs: a $20\times20$ grid with obstacle density 0.203, terrain costs road~3, grass~4, mud~6, ford~7, start $(12,10)$ and stops $s_1=(11,5)$, $s_2=(13,10)$, $s_3=(6,3)$ (Fig.~\ref{fig:map}). A viva change is a line in \texttt{config.json} or a \texttt{--set} flag, followed by \texttt{python run\_all.py --quick} ($\approx$50\,s).
 
 The grid is a NumPy \texttt{int8} array ($-1$ = blocked). The cost map is one vectorised lookup, \texttt{cost = lut[clip(grid,0)]} with \texttt{inf} on blocked cells. Table~\ref{tab:speed} compares it with a Python double loop; the two outputs are asserted equal. Appendix Fig.~\ref{fig:code-costmap} shows the code.
 
@@ -60,7 +60,7 @@ The grid is a NumPy \texttt{int8} array ($-1$ = blocked). The cost map is one ve
 \end{minipage}\hfill
 \begin{minipage}[t]{0.40\linewidth}\centering
 \includegraphics[width=\linewidth]{fig_reflex_failure.pdf}
-\caption{The simple reflex agent loops between (10,5) and (11,5); A*+TRM reaches all stops.}\label{fig:reflex}
+\caption{The simple reflex agent (first 14 actions) delivers stop 2, then loops between (10,5) and (11,5) forever; A*+TRM reaches all stops. Each line is drawn on the right-hand side of its direction of travel, so a trip back and forth shows as two parallel lines; W marks a wait.}\label{fig:reflex}
 \end{minipage}
 \end{figure}
 
@@ -192,11 +192,11 @@ Table~\ref{tab:inst} shows our instance and Table~\ref{tab:ci} the 21 cities. UC
 \centering
 \begin{minipage}[t]{0.40\linewidth}\centering
 \includegraphics[width=\linewidth]{fig_routes.pdf}
-\caption{Routes found by A*, BFS and Greedy on our instance.}\label{fig:routes}
+\caption{Routes found by A*, BFS and Greedy on our instance. Arrowheads show the direction of travel, dotted arrows a push by the wind, and W$n$ a wait of $n$ steps; the costs and action counts in the legend include them.}\label{fig:routes}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.40\linewidth}\centering
 \includegraphics[width=\linewidth]{fig_inadmissible_route.pdf}
-\caption{Worst case of the inadmissible sum heuristic: scenario S14, plan 32.3\% costlier than optimal.}\label{fig:inad}
+\caption{Worst case of the inadmissible sum heuristic: scenario S14, plan 31.4\% costlier than optimal (115.0 vs.\ 87.5). W$n$: waits, dotted arrows: wind pushes.}\label{fig:inad}
 \end{minipage}
 \end{figure}
 
@@ -296,7 +296,7 @@ The online agent (A*+TRM with replanning) is compared with the full-map plan (Fi
 \centering
 \begin{minipage}[t]{0.40\linewidth}\centering
 \includegraphics[width=\linewidth]{fig_fog_route.pdf}
-\caption{Online run under fog (radius 2) vs.\ the full-map plan on our instance; dotted cells were never seen.}\label{fig:fogroute}
+\caption{Online run under fog (radius 2) vs.\ the full-map plan on our instance; dotted cells were never seen. After 10 replans the executed route is the same as the full-map route (both cost 94.75), so the two lines run side by side.}\label{fig:fogroute}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.40\linewidth}\centering
 \includegraphics[width=\linewidth]{fig_fog_sweep.pdf}
