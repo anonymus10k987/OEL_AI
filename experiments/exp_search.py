@@ -7,7 +7,7 @@ from deliveryagent import search as S
 from deliveryagent.api import build_problem
 from deliveryagent.scenarios import make_scenario
 from deliveryagent.stats import fmt, mean_ci
-from deliveryagent.viz import bar_with_ci, draw_grid, draw_route, plt, terrain_legend
+from deliveryagent.viz import bar_with_ci, draw_grid, draw_route, plt, route_legend, terrain_legend
 
 from .common import ALGS, df, log, run_alg, save_fig, save_table
 
@@ -155,11 +155,11 @@ def inadmissible_case(inst, cfg, stamp):
     hs = H.HeuristicSet(P)
     r1, _ = run_alg(P, "A*", hs, "trm", memory=False)
     r2, _ = run_alg(P, "A*", hs, "sum_relaxed", memory=False)
-    fig, ax = plt.subplots(figsize=(3.4, 3.5))
+    fig, ax = plt.subplots(figsize=(3.4, 3.9))
     draw_grid(ax, I.grid, I.start, I.stops)
     draw_route(ax, P.path_cells(P.initial(), r1.actions), 0, f"A*+TRM cost {r1.cost:g}, {r1.expanded} exp.")
     draw_route(ax, P.path_cells(P.initial(), r2.actions), 1, f"A*+sum cost {r2.cost:g}, {r2.expanded} exp.", offset=0.15)
-    ax.legend(loc="lower left", fontsize=6.5, framealpha=0.9)
+    route_legend(ax)
     ax.set_title(f"Inadmissible heuristic, city {I.instance_id}: gap {gap:.1f}%")
     save_fig(fig, "fig_inadmissible_route", stamp)
     log(f"Worst inadmissible case: {I.instance_id} gap {gap:.2f}% (cost {r2.cost} vs {r1.cost})")
@@ -207,13 +207,13 @@ def memory_limit(inst, cfg, stamp):
 def route_figures(inst, stamp):
     P, _ = build_problem(inst)
     hs = H.HeuristicSet(P)
-    fig, ax = plt.subplots(figsize=(3.5, 3.6))
+    fig, ax = plt.subplots(figsize=(3.4, 3.95))
     draw_grid(ax, inst.grid, inst.start, inst.stops)
     for k, alg in enumerate(["A*", "BFS", "Greedy"]):
         r, _ = run_alg(P, alg, hs, "trm", memory=False)
         draw_route(ax, P.path_cells(P.initial(), r.actions), k, f"{alg}: cost {r.cost:g}, {r.depth} moves",
-                   offset=(k - 1) * 0.15)
-    ax.legend(loc="lower left", fontsize=6.3, framealpha=0.9)
+                   offset=(k - 1) * 0.2)
+    route_legend(ax)
     wind = inst.config["twists"]["wind_drift"]["schedule"]
     ax.set_title(f"Routes on {inst.instance_id} (wind {''.join(wind)} per step)")
     save_fig(fig, "fig_routes", stamp)

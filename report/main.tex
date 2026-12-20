@@ -56,7 +56,7 @@ The grid is a NumPy \texttt{int8} array ($-1$ = blocked). The cost map is one ve
 \centering
 \begin{minipage}[t]{0.40\linewidth}\centering
 \includegraphics[width=\linewidth]{fig_instance_map.pdf}
-\caption{Instance \texttt{692e1f34}. Triangle: depot; numbered squares: stops; gray levels: terrain (cost in legend); black: blocked.}\label{fig:map}
+\caption{Instance \texttt{692e1f34}. Triangle: depot; numbered circles: stops; light gray levels: terrain (cost in legend); dark gray: blocked.}\label{fig:map}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.40\linewidth}\centering
 \includegraphics[width=\linewidth]{fig_reflex_failure.pdf}
@@ -323,7 +323,7 @@ The online agent (A*+TRM with replanning) is compared with the full-map plan (Ta
 \centering
 \begin{minipage}[t]{0.40\linewidth}\centering
 \includegraphics[width=\linewidth]{fig_fog_route.pdf}
-\caption{Online run under fog (radius 2) vs.\ the full-map plan on our instance; cells never seen are faded.}\label{fig:fogroute}
+\caption{Online run under fog (radius 2) vs.\ the full-map plan on our instance; dotted cells were never seen.}\label{fig:fogroute}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.40\linewidth}\centering
 \includegraphics[width=\linewidth]{fig_fog_sweep.pdf}

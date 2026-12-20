@@ -205,7 +205,7 @@
    {
     "path": "/home/user/oel/results/figures/fig_instance_map.png",
     "frac": 0.4,
-    "aspect": 1.1260504201680672,
+    "aspect": 1.1604361370716512,
     "caption": [
      {
       "t": "Instance "
@@ -215,7 +215,7 @@
       "code": true
      },
      {
-      "t": ". Triangle: depot; numbered squares: stops; gray levels: terrain (cost in legend); black: blocked."
+      "t": ". Triangle: depot; numbered circles: stops; light gray levels: terrain (cost in legend); dark gray: blocked."
      }
     ],
     "num": "1"
@@ -223,7 +223,7 @@
    {
     "path": "/home/user/oel/results/figures/fig_reflex_failure.png",
     "frac": 0.4,
-    "aspect": 1.0858050847457628,
+    "aspect": 1.1635514018691588,
     "caption": [
      {
       "t": "The simple reflex agent loops between (10,5) and (11,5); A*+TRM reaches all stops."
@@ -2578,7 +2578,7 @@
    {
     "path": "/home/user/oel/results/figures/fig_routes.png",
     "frac": 0.4,
-    "aspect": 1.0843621399176955,
+    "aspect": 1.1908099688473521,
     "caption": [
      {
       "t": "Routes found by A*, BFS and Greedy on our instance."
@@ -2589,7 +2589,7 @@
    {
     "path": "/home/user/oel/results/figures/fig_inadmissible_route.png",
     "frac": 0.4,
-    "aspect": 1.0858050847457628,
+    "aspect": 1.1635514018691588,
     "caption": [
      {
       "t": "Worst case of the inadmissible sum heuristic: scenario S14, plan 32.3% costlier than optimal."
@@ -4029,10 +4029,10 @@
    {
     "path": "/home/user/oel/results/figures/fig_fog_route.png",
     "frac": 0.4,
-    "aspect": 1.0858050847457628,
+    "aspect": 1.1635514018691588,
     "caption": [
      {
-      "t": "Online run under fog (radius 2) vs. the full-map plan on our instance; cells never seen are faded."
+      "t": "Online run under fog (radius 2) vs. the full-map plan on our instance; dotted cells were never seen."
      }
     ],
     "num": "11"
@@ -4040,7 +4040,7 @@
    {
     "path": "/home/user/oel/results/figures/fig_fog_sweep.png",
     "frac": 0.4,
-    "aspect": 1.003118503118503,
+    "aspect": 1.0023364485981308,
     "caption": [
      {
       "t": "Extra cost caused by fog as a function of the visibility radius."

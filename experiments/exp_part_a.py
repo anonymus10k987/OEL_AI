@@ -8,7 +8,7 @@ from deliveryagent.api import build_problem
 from deliveryagent.instance import TERRAINS, cost_map_loop, cost_map_vectorised, time_cost_maps
 from deliveryagent.reflex import run_reflex
 from deliveryagent.twists.wind import WindDrift
-from deliveryagent.viz import draw_grid, draw_route, plt, terrain_legend
+from deliveryagent.viz import draw_grid, draw_route, plt, route_legend, terrain_legend
 from deliveryagent.world import DeliveryProblem, World
 
 from .common import df, log, save_fig, save_table
@@ -56,20 +56,21 @@ def reflex_demo(inst, stamp):
     log(f"Simple reflex agent: goal reached = {ok}; stuck state {P.describe_state(s)}; last cells {loop}")
     H.attach(P, "trm")
     r = S.astar(P)
-    fig, ax = plt.subplots(figsize=(3.4, 3.5))
+    fig, ax = plt.subplots(figsize=(3.4, 3.9))
     draw_grid(ax, inst.grid, inst.start, inst.stops)
     draw_route(ax, cells[:14], 0, "simple reflex (loops)")
     draw_route(ax, P.path_cells(P.initial(), r.actions), 1, f"A* + TRM (cost {r.cost:g})", offset=0.12)
-    ax.legend(loc="lower left", fontsize=6.5, framealpha=0.9)
+    route_legend(ax)
     ax.set_title("Simple reflex agent vs goal-based A*")
     save_fig(fig, "fig_reflex_failure", stamp)
     return ok, loop
 
 
 def instance_map(inst, stamp, wind=None):
-    fig, ax = plt.subplots(figsize=(3.4, 3.7))
+    fig, ax = plt.subplots(figsize=(3.4, 3.9))
     draw_grid(ax, inst.grid, inst.start, inst.stops)
-    terrain_legend(ax, inst.terrain_cost, loc="upper center", anchor=(0.5, -0.13), ncol=5)
+    from deliveryagent.viz import marker_handles
+    terrain_legend(ax, inst.terrain_cost, loc="upper center", anchor=(0.5, -0.13), ncol=4, extra=marker_handles())
     ax.set_title(f"Instance {inst.instance_id}: {inst.n}x{inst.n}, start {inst.start}")
     save_fig(fig, "fig_instance_map", stamp)
 
