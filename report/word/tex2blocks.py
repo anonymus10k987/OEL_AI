@@ -247,6 +247,9 @@ def parse_tabular(src):
 
 def img(name, frac):
     path = os.path.join(FIG, name.replace(".pdf", ".png"))
+    own = os.path.join(REPORT, "screenshots", os.path.basename(path))
+    if os.path.exists(own):                     # the group's own editor screenshots win
+        path = own
     w, h = Image.open(path).size
     return {"path": path, "frac": frac, "aspect": h / w}
 
