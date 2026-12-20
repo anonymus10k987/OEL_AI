@@ -43,7 +43,7 @@ python run_all.py --quick --third tidal_fords
 | `deliveryagent/api.py` | `plan(start, goals)` and `cost(a, b)` for the semester project |
 | `deliveryagent/reflex.py` | simple reflex agent (Part A.4 failure demo) |
 | `experiments/` | one module per report section, called by `run_all.py` |
-| `report/` | IEEE report (LaTeX) |
+| `report/` | IEEE report: `OEL_report_692e1f34.docx` and `.pdf`, built by `report/word/build.sh` from `main.tex` |
 | `PROJECT_BRIEF.md` | full context, decisions, status, open questions |
 
 No library search implementations are used. Only numpy, scipy (t-quantile), pandas, matplotlib.

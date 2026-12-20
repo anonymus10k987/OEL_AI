@@ -7,6 +7,10 @@ import pandas as pd
 from .common import ROOT, TAB
 
 OUT = os.path.join(ROOT, "report", "generated")
+NICE = {"manhattan_nearest": "B1: Manhattan-nearest", "manhattan_farthest": "B2: Manhattan-farthest",
+        "trm": "TRM (ours)", "trm_no_mst": "TRM without MST", "trm_manhattan": "TRM with Manhattan distances",
+        "sum_relaxed": "sum-relaxed (inadmissible)", "memory_limit": "out of memory", "node_budget": "budget hit",
+        "ok": "solved", "tidal_fords": "tidal fords", "heavy_van": "heavy van", "priority_deadline": "priority deadline"}
 
 
 def _esc(x):
@@ -32,6 +36,7 @@ def write(name, cols=None, rename=None, digits=1, filt=None):
     df = pd.read_csv(path, comment="#")
     if filt is not None:
         df = filt(df)
+    df = df.replace(NICE)
     if cols:
         df = df[cols]
     if rename:

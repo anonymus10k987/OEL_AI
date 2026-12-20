@@ -1,0 +1,4647 @@
+[
+ {
+  "type": "title",
+  "runs": [
+   {
+    "t": "Autonomous Delivery Agent in a Foggy, Windy City: Search and a Terrain-Aware MST Heuristic"
+   }
+  ]
+ },
+ {
+  "type": "authors",
+  "lines": [
+   [
+    {
+     "t": "Amna Siddiqui (503743), Faiza Ilyas (506156), M. Abdullah (505231)"
+    }
+   ],
+   [
+    {
+     "t": "CS-370 Artificial Intelligence – Open Ended Lab (OEL)"
+    }
+   ],
+   [
+    {
+     "t": "Instance "
+    },
+    {
+     "t": "692e1f34",
+     "code": true
+    }
+   ]
+  ]
+ },
+ {
+  "type": "abstract",
+  "runs": [
+   {
+    "t": "We model an autonomous delivery agent on our generated 20×20 city (instance "
+   },
+   {
+    "t": "692e1f34",
+    "code": true
+   },
+   {
+    "t": ") with two assigned twists, wind drift and fog. Wind makes costs depend on direction and time and pushes the agent sideways on exposed terrain; fog hides terrain beyond a radius of two cells. We formulate the multi-stop delivery as one search problem whose state holds the position, the delivered set and the wind phase, implement BFS, UCS, DLS, IDS, Greedy and A* from scratch, and design TRM, a terrain-aware relaxed minimum-spanning-tree heuristic. We prove TRM admissible and consistent and verify it with zero violations on every reachable state of 21 cities. A* with TRM expands 5.4× fewer nodes than UCS (1478 vs. 7973 on average) and 3.5–4.2× fewer than two Manhattan baselines, while returning optimal plans. One command, "
+   },
+   {
+    "t": "python run_all.py",
+    "code": true
+   },
+   {
+    "t": ", reproduces every result."
+   }
+  ]
+ },
+ {
+  "type": "h1",
+  "text": "I. Introduction"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "A delivery agent starts at a depot and must visit every delivery stop at minimum travel cost. Cells have terrain costs, some are blocked, and two twists change the rules: "
+   },
+   {
+    "t": "wind drift",
+    "i": true
+   },
+   {
+    "t": " and "
+   },
+   {
+    "t": "fog (partial observability)",
+    "i": true
+   },
+   {
+    "t": ". Section II models the problem (cost map, twists, PEAS, environment, agent type). Section III gives the search formulation and the algorithms, Section IV our heuristic and its proofs, and Section V the experiments. The code exposes "
+   },
+   {
+    "t": "plan(start, goals)",
+    "code": true
+   },
+   {
+    "t": " and "
+   },
+   {
+    "t": "cost(a, b)",
+    "code": true
+   },
+   {
+    "t": " for reuse in the semester project."
+   }
+  ]
+ },
+ {
+  "type": "h1",
+  "text": "II. Problem Modelling"
+ },
+ {
+  "type": "h2",
+  "text": "A. Instance and cost map"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "The instance is generated at run time by the instructor's "
+   },
+   {
+    "t": "oel_instance.py",
+    "code": true
+   },
+   {
+    "t": " from our CMS IDs: a 20×20 grid with obstacle density 0.203, terrain costs road 3, grass 4, mud 6, ford 7, start (12,10) and stops "
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": "1",
+    "sub": true
+   },
+   {
+    "t": "=(11,5), "
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": "2",
+    "sub": true
+   },
+   {
+    "t": "=(13,10), "
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": "3",
+    "sub": true
+   },
+   {
+    "t": "=(6,3) (Fig. 1). A viva change is a line in "
+   },
+   {
+    "t": "config.json",
+    "code": true
+   },
+   {
+    "t": " or a "
+   },
+   {
+    "t": "--set",
+    "code": true
+   },
+   {
+    "t": " flag, followed by "
+   },
+   {
+    "t": "python run_all.py --quick",
+    "code": true
+   },
+   {
+    "t": " (≈20 s)."
+   }
+  ]
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "The grid is a NumPy "
+   },
+   {
+    "t": "int8",
+    "code": true
+   },
+   {
+    "t": " array (−1 = blocked). The cost map is one vectorised lookup, "
+   },
+   {
+    "t": "cost = lut[clip(grid,0)]",
+    "code": true
+   },
+   {
+    "t": " with "
+   },
+   {
+    "t": "inf",
+    "code": true
+   },
+   {
+    "t": " on blocked cells. Table I compares it with a Python double loop; the two outputs are asserted equal. Fig. 3 shows the code."
+   }
+  ]
+ },
+ {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/oel/results/figures/fig_instance_map.png",
+    "frac": 0.4,
+    "aspect": 1.1260504201680672,
+    "caption": [
+     {
+      "t": "Instance "
+     },
+     {
+      "t": "692e1f34",
+      "code": true
+     },
+     {
+      "t": ". Triangle: depot; numbered squares: stops; gray levels: terrain (cost in legend); black: blocked."
+     }
+    ],
+    "num": "1"
+   },
+   {
+    "path": "/home/user/oel/results/figures/fig_reflex_failure.png",
+    "frac": 0.4,
+    "aspect": 1.0858050847457628,
+    "caption": [
+     {
+      "t": "The simple reflex agent loops between (10,5) and (11,5); A*+TRM reaches all stops."
+     }
+    ],
+    "num": "2"
+   }
+  ]
+ },
+ {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/oel/results/figures/code_costmap.png",
+    "frac": 0.72,
+    "aspect": 0.5357142857142857,
+    "caption": [
+     {
+      "t": "Vectorised cost map and the plain-loop baseline ("
+     },
+     {
+      "t": "deliveryagent/instance.py",
+      "code": true
+     },
+     {
+      "t": ")."
+     }
+    ],
+    "num": "3"
+   }
+  ]
+ },
+ {
+  "type": "table",
+  "num": "I",
+  "caption": [
+   {
+    "t": "Cost-map construction time (median)"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "grid",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "NumPy (ms)",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "loop (ms)",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "speed-up",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "20x20"
+     }
+    ],
+    [
+     {
+      "t": "0.006"
+     }
+    ],
+    [
+     {
+      "t": "0.043"
+     }
+    ],
+    [
+     {
+      "t": "7.063"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "100x100"
+     }
+    ],
+    [
+     {
+      "t": "0.033"
+     }
+    ],
+    [
+     {
+      "t": "0.977"
+     }
+    ],
+    [
+     {
+      "t": "29.722"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "400x400"
+     }
+    ],
+    [
+     {
+      "t": "0.787"
+     }
+    ],
+    [
+     {
+      "t": "16.989"
+     }
+    ],
+    [
+     {
+      "t": "21.573"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "1000x1000"
+     }
+    ],
+    [
+     {
+      "t": "6.821"
+     }
+    ],
+    [
+     {
+      "t": "123.709"
+     }
+    ],
+    [
+     {
+      "t": "18.137"
+     }
+    ]
+   ]
+  ],
+  "spec": "lrrr",
+  "small": false,
+  "label": "tab:speed"
+ },
+ {
+  "type": "h2",
+  "text": "B. Twist 1: wind drift"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "The generator assigns the twist but no parameters, so we define them (all configurable). The wind direction follows a repeating schedule, one entry per time step (default E,E,S,S, period 4). Moving with the wind multiplies the entry cost by 0.75, against it by 1.5, across it by 1.0. A crosswind move into exposed terrain (grass or ford) drifts the agent one more cell downwind if that cell is free; the drift cell is entered (it can deliver a parcel) and costs its terrain cost ×0.75. The twist changes the cost function (direction- and time-dependent), the transition model (some moves land two cells away) and the state (the wind phase "
+   },
+   {
+    "t": "t",
+    "i": true
+   },
+   {
+    "t": "  mod  4 must be tracked). Its plug-in is shown in Fig. 4. Table II shows its effect: four times as many states, 3860 drift transitions, and a 37% higher optimal cost."
+   }
+  ]
+ },
+ {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/oel/results/figures/code_wind.png",
+    "frac": 0.72,
+    "aspect": 0.6035714285714285,
+    "caption": [
+     {
+      "t": "The wind-drift twist edits each proposed move ("
+     },
+     {
+      "t": "deliveryagent/twists/wind.py",
+      "code": true
+     },
+     {
+      "t": ")."
+     }
+    ],
+    "num": "4"
+   }
+  ]
+ },
+ {
+  "type": "table",
+  "num": "II",
+  "caption": [
+   {
+    "t": "Effect of wind drift on our instance"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "model",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "period",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "states",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "drift edges",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "opt. cost",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "steps",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "no twists"
+     }
+    ],
+    [
+     {
+      "t": "1"
+     }
+    ],
+    [
+     {
+      "t": "2227"
+     }
+    ],
+    [
+     {
+      "t": "0"
+     }
+    ],
+    [
+     {
+      "t": "72.00"
+     }
+    ],
+    [
+     {
+      "t": "17"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "wind drift"
+     }
+    ],
+    [
+     {
+      "t": "4"
+     }
+    ],
+    [
+     {
+      "t": "8912"
+     }
+    ],
+    [
+     {
+      "t": "3860"
+     }
+    ],
+    [
+     {
+      "t": "98.75"
+     }
+    ],
+    [
+     {
+      "t": "20"
+     }
+    ]
+   ]
+  ],
+  "spec": "lrrrrr",
+  "small": false,
+  "label": "tab:twist"
+ },
+ {
+  "type": "h2",
+  "text": "C. Twist 2: fog"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "The agent knows the stop coordinates (its manifest) but sees terrain only within Chebyshev radius "
+   },
+   {
+    "t": "R",
+    "i": true
+   },
+   {
+    "t": "=2. It keeps a knowledge map "
+   },
+   {
+    "t": "K",
+    "i": true
+   },
+   {
+    "t": " as part of its internal state and plans on a "
+   },
+   {
+    "t": "belief world",
+    "i": true
+   },
+   {
+    "t": ": unseen cells are assumed free and cost either the cheapest terrain (optimistic) or the mean seen terrain (expected), with no drift. After each step it observes, and replans (in the spirit of [4]) when a newly seen cell lies on the remaining plan or the outcome differs from the prediction. Fog therefore changes both the agent's state (it includes "
+   },
+   {
+    "t": "K",
+    "i": true
+   },
+   {
+    "t": ") and the planning cost function."
+   }
+  ]
+ },
+ {
+  "type": "h2",
+  "text": "D. PEAS"
+ },
+ {
+  "type": "table",
+  "num": "III",
+  "caption": [
+   {
+    "t": "PEAS description"
+   }
+  ],
+  "header": null,
+  "rows": [
+   [
+    [
+     {
+      "t": "Performance",
+      "b": true
+     }
+    ],
+    [
+     {
+      "t": "all stops delivered; total travel cost (terrain × wind factor, incl. drift) minimised; no blocked cell entered; few replans"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "Environment",
+      "b": true
+     }
+    ],
+    [
+     {
+      "t": "20×20 grid, four terrains, obstacles, depot, 3 stops, wind schedule, fog"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "Actuators",
+      "b": true
+     }
+    ],
+    [
+     {
+      "t": "move N, S, E, W (wind may push one extra cell), drop parcel on entering a stop"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "Sensors",
+      "b": true
+     }
+    ],
+    [
+     {
+      "t": "GPS position, clock (wind phase), terrain/obstacle camera of radius 2, manifest of stop locations"
+     }
+    ]
+   ]
+  ],
+  "spec": "p{3.4}p{11.9}",
+  "small": false,
+  "label": "tab:peas"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Table III lists the PEAS description including both twists."
+   }
+  ]
+ },
+ {
+  "type": "h2",
+  "text": "E. Environment classification"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Partially observable",
+    "i": true
+   },
+   {
+    "t": ": fog hides cells beyond radius 2 (with "
+   },
+   {
+    "t": "R",
+    "i": true
+   },
+   {
+    "t": "=∞ it would be fully observable). "
+   },
+   {
+    "t": "Deterministic",
+    "i": true
+   },
+   {
+    "t": ": the wind schedule is known and drift is a fixed rule, so the next state is fixed by state and action; the agent's uncertainty comes only from not knowing the map. "
+   },
+   {
+    "t": "Sequential",
+    "i": true
+   },
+   {
+    "t": ": every move changes position, delivered set and wind phase, which affects later moves. "
+   },
+   {
+    "t": "Static",
+    "i": true
+   },
+   {
+    "t": ": the map does not change while the agent deliberates; the wind advances only when the agent moves, so it is part of the state, not a dynamic environment. "
+   },
+   {
+    "t": "Discrete",
+    "i": true
+   },
+   {
+    "t": ": finite cells, four actions, discrete time. "
+   },
+   {
+    "t": "Single-agent",
+    "i": true
+   },
+   {
+    "t": ": no other agent acts in the OEL (the rival appears in the semester project). "
+   },
+   {
+    "t": "Known",
+    "i": true
+   },
+   {
+    "t": ": the rules (costs, wind, drift) are known to the agent."
+   }
+  ]
+ },
+ {
+  "type": "h2",
+  "text": "F. Agent type"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "A "
+   },
+   {
+    "t": "model-based, goal-based",
+    "i": true
+   },
+   {
+    "t": " agent fits, using path cost as its utility. It needs a model (the knowledge map under fog, the wind phase, the delivered set) and a goal (all stops delivered) and has to plan ahead because the cheapest move now (a crosswind step into grass) can drift it away. A "
+   },
+   {
+    "t": "simple reflex",
+    "i": true
+   },
+   {
+    "t": " agent fails. Our reflex rule “step to the first neighbour that is closer in Manhattan distance to the nearest undelivered stop, else to the first free neighbour” delivers "
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": "2",
+    "sub": true
+   },
+   {
+    "t": " and "
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": "1",
+    "sub": true
+   },
+   {
+    "t": ", then targets "
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": "3",
+    "sub": true
+   },
+   {
+    "t": "=(6,3) from (11,5): (10,5) is closer, but from (10,5) the wall at (9,5) blocks progress and the fallback move goes back to (11,5). Having no memory, it oscillates between (10,5) and (11,5) forever (Fig. 2), while A* finishes with cost 98.75."
+   }
+  ]
+ },
+ {
+  "type": "h1",
+  "text": "III. Search Formulation and Algorithms"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "State",
+    "b": true
+   },
+   {
+    "t": " "
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": "=("
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": ", "
+   },
+   {
+    "t": "m",
+    "i": true
+   },
+   {
+    "t": ", φ, "
+   },
+   {
+    "t": "x",
+    "i": true
+   },
+   {
+    "t": "): cell "
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": ", bitmask "
+   },
+   {
+    "t": "m",
+    "i": true
+   },
+   {
+    "t": " of delivered stops, wind phase φ = "
+   },
+   {
+    "t": "t",
+    "i": true
+   },
+   {
+    "t": "  mod  "
+   },
+   {
+    "t": "L",
+    "i": true
+   },
+   {
+    "t": " where "
+   },
+   {
+    "t": "L",
+    "i": true
+   },
+   {
+    "t": " is the lcm of the twists' periods (4 here), and a tuple "
+   },
+   {
+    "t": "x",
+    "i": true
+   },
+   {
+    "t": " of slots for twists that need more memory (empty for our two twists). "
+   },
+   {
+    "t": "Initial state",
+    "b": true
+   },
+   {
+    "t": ": (depot, 0, 0, ()). "
+   },
+   {
+    "t": "Actions",
+    "b": true
+   },
+   {
+    "t": ": N, S, E, W into a free in-grid cell. "
+   },
+   {
+    "t": "Transition",
+    "b": true
+   },
+   {
+    "t": ": the move is passed through each twist plug-in, which can rescale its cost, append a drift cell, or forbid it; every stop among the entered cells is marked delivered; φ ← (φ+1)  mod  "
+   },
+   {
+    "t": "L",
+    "i": true
+   },
+   {
+    "t": ". "
+   },
+   {
+    "t": "Step cost",
+    "b": true
+   },
+   {
+    "t": ": terrain cost of the entered cell times the wind factor, plus the drift cell cost. "
+   },
+   {
+    "t": "Goal",
+    "b": true
+   },
+   {
+    "t": ": "
+   },
+   {
+    "t": "m",
+    "i": true
+   },
+   {
+    "t": " has all bits set. Our instance has 8912 reachable states and 27 208 transitions. Fig. 5 shows the successor function."
+   }
+  ]
+ },
+ {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/oel/results/figures/code_successors.png",
+    "frac": 0.72,
+    "aspect": 0.7392857142857143,
+    "caption": [
+     {
+      "t": "Successor function of the delivery problem ("
+     },
+     {
+      "t": "deliveryagent/world.py",
+      "code": true
+     },
+     {
+      "t": ")."
+     }
+    ],
+    "num": "5"
+   }
+  ]
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "All six algorithms are written from scratch on this interface, following [1, 2, 3]. BFS is a graph search with the goal test at generation (fewest moves). UCS, Greedy and A* share one best-first routine with a binary heap and lazy deletion; A* reopens a node when a cheaper path is found. DLS is a recursive depth-first search with path cycle checking and a transposition table storing the smallest depth at which each state was reached; its limit is 2× the length of a Manhattan nearest-neighbour tour, chosen without solving. IDS calls DLS with limits 0,1,2,…; its table can be capped at "
+   },
+   {
+    "t": "M",
+    "i": true
+   },
+   {
+    "t": " entries to bound memory. Each run records nodes expanded, peak nodes held (frontier plus reached table, or path plus table), runtime, and peak memory via "
+   },
+   {
+    "t": "tracemalloc",
+    "code": true
+   },
+   {
+    "t": " in a separate run. The shared best-first routine used by UCS, Greedy and A* is shown in Fig. 6."
+   }
+  ]
+ },
+ {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/oel/results/figures/code_astar.png",
+    "frac": 0.72,
+    "aspect": 0.875,
+    "caption": [
+     {
+      "t": "Main loop of the best-first search shared by UCS, Greedy and A* ("
+     },
+     {
+      "t": "deliveryagent/search.py",
+      "code": true
+     },
+     {
+      "t": ")."
+     }
+    ],
+    "num": "6"
+   }
+  ]
+ },
+ {
+  "type": "h1",
+  "text": "IV. Heuristic: Terrain-aware Relaxed MST"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Let α=min(0.75, 1.5, 1.0)=0.75 be the smallest wind factor and "
+   },
+   {
+    "t": "w",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": ")=α  "
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": ") a lower bound on the cost of entering cell "
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": ". In the "
+   },
+   {
+    "t": "relaxed grid",
+    "i": true
+   },
+   {
+    "t": " (same obstacles, entering "
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": " costs "
+   },
+   {
+    "t": "w",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": "), no wind direction, no drift, no fog) let "
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "a",
+    "i": true
+   },
+   {
+    "t": "→ "
+   },
+   {
+    "t": "b",
+    "i": true
+   },
+   {
+    "t": ") be the cheapest path cost, computed exactly for every cell by one backward Dijkstra run per stop. With "
+   },
+   {
+    "t": "U",
+    "i": true
+   },
+   {
+    "t": " the undelivered stops and "
+   },
+   {
+    "t": "D̄",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "a",
+    "i": true
+   },
+   {
+    "t": ","
+   },
+   {
+    "t": "b",
+    "i": true
+   },
+   {
+    "t": ")=min("
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "a",
+    "i": true
+   },
+   {
+    "t": "→ "
+   },
+   {
+    "t": "b",
+    "i": true
+   },
+   {
+    "t": "),"
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "b",
+    "i": true
+   },
+   {
+    "t": "→ "
+   },
+   {
+    "t": "a",
+    "i": true
+   },
+   {
+    "t": ")),"
+   }
+  ]
+ },
+ {
+  "type": "eq",
+  "num": 1,
+  "runs": [
+   {
+    "t": "h",
+    "i": true
+   },
+   {
+    "t": "TRM",
+    "sub": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": ")"
+   },
+   {
+    "t": " "
+   },
+   {
+    "t": "="
+   },
+   {
+    "t": " "
+   },
+   {
+    "t": "min"
+   },
+   {
+    "t": "u",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": "∈",
+    "sub": true
+   },
+   {
+    "t": " ",
+    "sub": true
+   },
+   {
+    "t": "U",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": " "
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": "→"
+   },
+   {
+    "t": " "
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": ")"
+   },
+   {
+    "t": " "
+   },
+   {
+    "t": "+"
+   },
+   {
+    "t": " "
+   },
+   {
+    "t": "MST"
+   },
+   {
+    "t": "D̄",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "U",
+    "i": true
+   },
+   {
+    "t": ")"
+   }
+  ]
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "where the MST weight is computed by Prim's algorithm and cached per mask. TRM differs from textbook heuristics in two ways: its distances are obstacle- and terrain-aware and exact in the relaxed grid, and it lower-bounds the whole remaining tour, not one leg. Its implementation is in Fig. 7."
+   }
+  ]
+ },
+ {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/oel/results/figures/code_trm.png",
+    "frac": 0.72,
+    "aspect": 0.2869047619047619,
+    "caption": [
+     {
+      "t": "The TRM heuristic: nearest relaxed distance plus cached MST ("
+     },
+     {
+      "t": "deliveryagent/heuristics.py",
+      "code": true
+     },
+     {
+      "t": ")."
+     }
+    ],
+    "num": "7"
+   }
+  ]
+ },
+ {
+  "type": "thm",
+  "head": "Lemma 1.",
+  "runs": [
+   {
+    "t": "Every move that enters cells "
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": "1",
+    "sub": true
+   },
+   {
+    "t": ",…,"
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": "k",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": " ("
+   },
+   {
+    "t": "k",
+    "i": true
+   },
+   {
+    "t": "∈{1,2}) costs at least ∑"
+   },
+   {
+    "t": "i",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": " "
+   },
+   {
+    "t": "w",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": "i",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": ")."
+   }
+  ],
+  "italic": true
+ },
+ {
+  "type": "thm",
+  "head": "Proof.",
+  "runs": [
+   {
+    "t": "The intended cell costs "
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": "1",
+    "sub": true
+   },
+   {
+    "t": ")"
+   },
+   {
+    "t": "f",
+    "i": true
+   },
+   {
+    "t": " with "
+   },
+   {
+    "t": "f",
+    "i": true
+   },
+   {
+    "t": "∈{0.75,1,1.5}, so at least α "
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": "1",
+    "sub": true
+   },
+   {
+    "t": "); a drift cell costs 0.75 "
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": "2",
+    "sub": true
+   },
+   {
+    "t": ")≥α "
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": "2",
+    "sub": true
+   },
+   {
+    "t": ")."
+   },
+   {
+    "t": " ∎"
+   }
+  ],
+  "italic": false,
+  "proof": true
+ },
+ {
+  "type": "thm",
+  "head": "Theorem 1 (Admissibility).",
+  "runs": [
+   {
+    "t": "h",
+    "i": true
+   },
+   {
+    "t": "TRM",
+    "sub": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": ")≤ "
+   },
+   {
+    "t": "h",
+    "i": true
+   },
+   {
+    "t": "*",
+    "sup": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": ") for every state "
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": "."
+   }
+  ],
+  "italic": true
+ },
+ {
+  "type": "thm",
+  "head": "Proof.",
+  "runs": [
+   {
+    "t": "An optimal plan from "
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": " enters a sequence of 4-adjacent cells and, by the lemma, costs at least the relaxed cost of that cell sequence. Let the stops in "
+   },
+   {
+    "t": "U",
+    "i": true
+   },
+   {
+    "t": " be first entered in order "
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": "1",
+    "sub": true
+   },
+   {
+    "t": ",…,"
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": "r",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": ". The prefix up to "
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": "1",
+    "sub": true
+   },
+   {
+    "t": " costs ≥ "
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": "→ "
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": "1",
+    "sub": true
+   },
+   {
+    "t": ")≥min"
+   },
+   {
+    "t": "u",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": " "
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": "→ "
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": "). Each segment "
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": "j",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": "→ "
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": "j",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": "+1",
+    "sub": true
+   },
+   {
+    "t": " costs ≥ "
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": "j",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": "→ "
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": "j",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": "+1",
+    "sub": true
+   },
+   {
+    "t": ")≥"
+   },
+   {
+    "t": "D̄",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": "j",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": ","
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": "j",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": "+1",
+    "sub": true
+   },
+   {
+    "t": "). These segments form a path that spans "
+   },
+   {
+    "t": "U",
+    "i": true
+   },
+   {
+    "t": ", whose weight is at least the MST weight. Adding the disjoint parts gives "
+   },
+   {
+    "t": "h",
+    "i": true
+   },
+   {
+    "t": "*",
+    "sup": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": ")≥ "
+   },
+   {
+    "t": "h",
+    "i": true
+   },
+   {
+    "t": "TRM",
+    "sub": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": ")."
+   },
+   {
+    "t": " ∎"
+   }
+  ],
+  "italic": false,
+  "proof": true
+ },
+ {
+  "type": "thm",
+  "head": "Theorem 2 (Consistency).",
+  "runs": [
+   {
+    "t": "For every transition "
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": "→ "
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": "' with cost "
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": ", "
+   },
+   {
+    "t": "h",
+    "i": true
+   },
+   {
+    "t": "TRM",
+    "sub": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": ")≤ "
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": "+"
+   },
+   {
+    "t": "h",
+    "i": true
+   },
+   {
+    "t": "TRM",
+    "sub": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": "')."
+   }
+  ],
+  "italic": true
+ },
+ {
+  "type": "thm",
+  "head": "Proof.",
+  "runs": [
+   {
+    "t": "Let the move enter cells ending at "
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": "'. If no stop is delivered, "
+   },
+   {
+    "t": "U",
+    "i": true
+   },
+   {
+    "t": " and the MST are unchanged, and "
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": "→ "
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": ")≤ "
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": " + "
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": "'→ "
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": ") for every "
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": " (triangle inequality plus the lemma), so the min term cannot drop by more than "
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": ". If stop "
+   },
+   {
+    "t": "g",
+    "i": true
+   },
+   {
+    "t": " is delivered, split "
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": "="
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": "1",
+    "sub": true
+   },
+   {
+    "t": "+"
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": "2",
+    "sub": true
+   },
+   {
+    "t": ", where "
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": "1",
+    "sub": true
+   },
+   {
+    "t": " is the cost up to entering "
+   },
+   {
+    "t": "g",
+    "i": true
+   },
+   {
+    "t": " and "
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": "2",
+    "sub": true
+   },
+   {
+    "t": " the rest of the move (0 if "
+   },
+   {
+    "t": "g",
+    "i": true
+   },
+   {
+    "t": "="
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": "'). By the lemma, min"
+   },
+   {
+    "t": "u",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": " "
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": "→ "
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": ")≤ "
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": "→ "
+   },
+   {
+    "t": "g",
+    "i": true
+   },
+   {
+    "t": ")≤ "
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": "1",
+    "sub": true
+   },
+   {
+    "t": ". Attaching "
+   },
+   {
+    "t": "g",
+    "i": true
+   },
+   {
+    "t": " to a tree of "
+   },
+   {
+    "t": "U",
+    "i": true
+   },
+   {
+    "t": "∖{"
+   },
+   {
+    "t": "g",
+    "i": true
+   },
+   {
+    "t": "} gives MST("
+   },
+   {
+    "t": "U",
+    "i": true
+   },
+   {
+    "t": ")≤ MST("
+   },
+   {
+    "t": "U",
+    "i": true
+   },
+   {
+    "t": "∖{"
+   },
+   {
+    "t": "g",
+    "i": true
+   },
+   {
+    "t": "})+min"
+   },
+   {
+    "t": "u",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": "≠ ",
+    "sub": true
+   },
+   {
+    "t": "g",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "g",
+    "i": true
+   },
+   {
+    "t": "→ "
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": "), and "
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "g",
+    "i": true
+   },
+   {
+    "t": "→ "
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": ")≤ "
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": "2",
+    "sub": true
+   },
+   {
+    "t": " + "
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": "'→ "
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": "). Summing gives "
+   },
+   {
+    "t": "h",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": ")≤ "
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": " + "
+   },
+   {
+    "t": "h",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "s",
+    "i": true
+   },
+   {
+    "t": "'); a move that delivers two stops applies the argument twice."
+   },
+   {
+    "t": " ∎"
+   }
+  ],
+  "italic": false,
+  "proof": true
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Numerical check.",
+    "b": true
+   },
+   {
+    "t": " For every reachable state of our instance and of 20 scenarios we computed the exact "
+   },
+   {
+    "t": "h",
+    "i": true
+   },
+   {
+    "t": "*",
+    "sup": true
+   },
+   {
+    "t": " by a multi-source Dijkstra from all goal states on the reversed state graph, and tested every edge for consistency (Table IV). TRM has no violations and is the tightest admissible heuristic ("
+   },
+   {
+    "t": "h",
+    "i": true
+   },
+   {
+    "t": "/"
+   },
+   {
+    "t": "h",
+    "i": true
+   },
+   {
+    "t": "*",
+    "sup": true
+   },
+   {
+    "t": "=0.69). The inadmissible "
+   },
+   {
+    "t": "sum-relaxed",
+    "i": true
+   },
+   {
+    "t": " heuristic (∑"
+   },
+   {
+    "t": "u",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": "∈ ",
+    "sub": true
+   },
+   {
+    "t": "U",
+    "i": true,
+    "sub": true
+   },
+   {
+    "t": " "
+   },
+   {
+    "t": "D",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "p",
+    "i": true
+   },
+   {
+    "t": "→ "
+   },
+   {
+    "t": "u",
+    "i": true
+   },
+   {
+    "t": ")) violates both properties."
+   }
+  ]
+ },
+ {
+  "type": "table",
+  "num": "IV",
+  "caption": [
+   {
+    "t": "Heuristic checks over every state and edge of 21 cities"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "heuristic",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "adm. viol.",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "cons. viol.",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "mean h/h",
+     "b": true
+    },
+    {
+     "t": "*",
+     "sup": true,
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "B1: Manhattan-nearest"
+     }
+    ],
+    [
+     {
+      "t": "0"
+     }
+    ],
+    [
+     {
+      "t": "0"
+     }
+    ],
+    [
+     {
+      "t": "0.222 ± 0.034"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "B2: Manhattan-farthest"
+     }
+    ],
+    [
+     {
+      "t": "0"
+     }
+    ],
+    [
+     {
+      "t": "0"
+     }
+    ],
+    [
+     {
+      "t": "0.301 ± 0.042"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "TRM (ours)"
+     }
+    ],
+    [
+     {
+      "t": "0"
+     }
+    ],
+    [
+     {
+      "t": "0"
+     }
+    ],
+    [
+     {
+      "t": "0.694 ± 0.014"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "TRM without MST"
+     }
+    ],
+    [
+     {
+      "t": "0"
+     }
+    ],
+    [
+     {
+      "t": "0"
+     }
+    ],
+    [
+     {
+      "t": "0.426 ± 0.027"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "TRM with Manhattan distances"
+     }
+    ],
+    [
+     {
+      "t": "0"
+     }
+    ],
+    [
+     {
+      "t": "0"
+     }
+    ],
+    [
+     {
+      "t": "0.366 ± 0.051"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "sum-relaxed (inadmissible)"
+     }
+    ],
+    [
+     {
+      "t": "67116"
+     }
+    ],
+    [
+     {
+      "t": "167450"
+     }
+    ],
+    [
+     {
+      "t": "0.819 ± 0.040"
+     }
+    ]
+   ]
+  ],
+  "spec": "lrrl",
+  "small": false,
+  "label": "tab:checks"
+ },
+ {
+  "type": "h1",
+  "text": "V. Experiments"
+ },
+ {
+  "type": "h2",
+  "text": "A. Setup"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "We use our instance plus 20 scenarios seeded with "
+   },
+   {
+    "t": "sha256",
+    "code": true
+   },
+   {
+    "t": "(sorted CMS IDs, “scenario”, "
+   },
+   {
+    "t": "i",
+    "i": true
+   },
+   {
+    "t": "), built with the generator's recipe (grid 20–24, 3–4 stops, same twists). Budgets are 1.5×10"
+   },
+   {
+    "t": "6",
+    "sup": true
+   },
+   {
+    "t": " expansions and 60 s per run (no run hit them in the main comparison). Means are reported with 95% Student-"
+   },
+   {
+    "t": "t",
+    "i": true
+   },
+   {
+    "t": " confidence intervals. Hardware: one CPU core, Python 3."
+   }
+  ]
+ },
+ {
+  "type": "h2",
+  "text": "B. All algorithms"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Table V shows our instance and Table VI the 21 cities. UCS and A* are always optimal; BFS and IDS minimise moves and pay 30% more on average; DLS returns long, costly plans; Greedy is fastest but 27% worse. A* with TRM expands 5.4× fewer nodes than UCS and uses 3× less memory. IDS has the lowest node storage of the complete algorithms but re-expands ≈170× more nodes than A*. Fig. 9 shows the routes of A*, BFS and Greedy: A* accepts one extra move (20 vs. 19) to use cheaper terrain and favourable wind, saving 17% over BFS. Fig. 8 summarises nodes expanded and memory over the 21 cities."
+   }
+  ]
+ },
+ {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/oel/results/figures/fig_algorithms_ci.png",
+    "frac": 0.72,
+    "aspect": 0.32158590308370044,
+    "caption": [
+     {
+      "t": "Nodes expanded and peak memory per algorithm, mean and 95% CI over 21 cities (log scale)."
+     }
+    ],
+    "num": "8"
+   }
+  ]
+ },
+ {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/oel/results/figures/fig_routes.png",
+    "frac": 0.4,
+    "aspect": 1.0843621399176955,
+    "caption": [
+     {
+      "t": "Routes found by A*, BFS and Greedy on our instance."
+     }
+    ],
+    "num": "9"
+   },
+   {
+    "path": "/home/user/oel/results/figures/fig_inadmissible_route.png",
+    "frac": 0.4,
+    "aspect": 1.0858050847457628,
+    "caption": [
+     {
+      "t": "Worst case of the inadmissible sum heuristic: scenario S14, plan 32.3% costlier than optimal."
+     }
+    ],
+    "num": "10"
+   }
+  ]
+ },
+ {
+  "type": "table",
+  "num": "V",
+  "caption": [
+   {
+    "t": "All algorithms on instance 692e1f34 (Greedy, A"
+   },
+   {
+    "t": "*",
+    "sup": true
+   },
+   {
+    "t": " use TRM)"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "algorithm",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "cost",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "steps",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "expanded",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "peak nodes",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "mem KB",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "ms",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "BFS"
+     }
+    ],
+    [
+     {
+      "t": "118.8"
+     }
+    ],
+    [
+     {
+      "t": "19"
+     }
+    ],
+    [
+     {
+      "t": "3208"
+     }
+    ],
+    [
+     {
+      "t": "3794"
+     }
+    ],
+    [
+     {
+      "t": "1985.2"
+     }
+    ],
+    [
+     {
+      "t": "11.1"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "UCS"
+     }
+    ],
+    [
+     {
+      "t": "98.8"
+     }
+    ],
+    [
+     {
+      "t": "20"
+     }
+    ],
+    [
+     {
+      "t": "4309"
+     }
+    ],
+    [
+     {
+      "t": "5162"
+     }
+    ],
+    [
+     {
+      "t": "2708.3"
+     }
+    ],
+    [
+     {
+      "t": "22.5"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "DLS"
+     }
+    ],
+    [
+     {
+      "t": "164.2"
+     }
+    ],
+    [
+     {
+      "t": "29"
+     }
+    ],
+    [
+     {
+      "t": "9179"
+     }
+    ],
+    [
+     {
+      "t": "4557"
+     }
+    ],
+    [
+     {
+      "t": "1946.7"
+     }
+    ],
+    [
+     {
+      "t": "25.0"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "IDS"
+     }
+    ],
+    [
+     {
+      "t": "118.8"
+     }
+    ],
+    [
+     {
+      "t": "19"
+     }
+    ],
+    [
+     {
+      "t": "30789"
+     }
+    ],
+    [
+     {
+      "t": "3460"
+     }
+    ],
+    [
+     {
+      "t": "1773.0"
+     }
+    ],
+    [
+     {
+      "t": "70.8"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "Greedy"
+     }
+    ],
+    [
+     {
+      "t": "120.2"
+     }
+    ],
+    [
+     {
+      "t": "19"
+     }
+    ],
+    [
+     {
+      "t": "19"
+     }
+    ],
+    [
+     {
+      "t": "115"
+     }
+    ],
+    [
+     {
+      "t": "48.3"
+     }
+    ],
+    [
+     {
+      "t": "0.5"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "A"
+     },
+     {
+      "t": "*",
+      "sup": true
+     }
+    ],
+    [
+     {
+      "t": "98.8"
+     }
+    ],
+    [
+     {
+      "t": "20"
+     }
+    ],
+    [
+     {
+      "t": "735"
+     }
+    ],
+    [
+     {
+      "t": "1372"
+     }
+    ],
+    [
+     {
+      "t": "769.0"
+     }
+    ],
+    [
+     {
+      "t": "6.8"
+     }
+    ]
+   ]
+  ],
+  "spec": "lrrrrrr",
+  "small": false,
+  "label": "tab:inst"
+ },
+ {
+  "type": "table",
+  "num": "VI",
+  "caption": [
+   {
+    "t": "21 cities: mean ± 95% CI (all runs solved)"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "algorithm",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "path cost",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "gap %",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "expanded",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "runtime ms",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "mem KB",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "BFS"
+     }
+    ],
+    [
+     {
+      "t": "167.9 ± 36.8"
+     }
+    ],
+    [
+     {
+      "t": "30.0 ± 9.3"
+     }
+    ],
+    [
+     {
+      "t": "7115 ± 1772"
+     }
+    ],
+    [
+     {
+      "t": "20.2 ± 3.7"
+     }
+    ],
+    [
+     {
+      "t": "3083 ± 459"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "UCS"
+     }
+    ],
+    [
+     {
+      "t": "134.0 ± 33.6"
+     }
+    ],
+    [
+     {
+      "t": "0.0 ± 0.0"
+     }
+    ],
+    [
+     {
+      "t": "7973 ± 1877"
+     }
+    ],
+    [
+     {
+      "t": "39.3 ± 8.0"
+     }
+    ],
+    [
+     {
+      "t": "4392 ± 637"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "DLS"
+     }
+    ],
+    [
+     {
+      "t": "326.1 ± 76.8"
+     }
+    ],
+    [
+     {
+      "t": "147.1 ± 26.5"
+     }
+    ],
+    [
+     {
+      "t": "20375 ± 8833"
+     }
+    ],
+    [
+     {
+      "t": "49.4 ± 18.1"
+     }
+    ],
+    [
+     {
+      "t": "2505 ± 400"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "IDS"
+     }
+    ],
+    [
+     {
+      "t": "167.9 ± 36.8"
+     }
+    ],
+    [
+     {
+      "t": "30.0 ± 9.3"
+     }
+    ],
+    [
+     {
+      "t": "255299 ± 136122"
+     }
+    ],
+    [
+     {
+      "t": "552.4 ± 285.6"
+     }
+    ],
+    [
+     {
+      "t": "2616 ± 344"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "Greedy"
+     }
+    ],
+    [
+     {
+      "t": "165.7 ± 36.2"
+     }
+    ],
+    [
+     {
+      "t": "27.0 ± 7.4"
+     }
+    ],
+    [
+     {
+      "t": "72 ± 33"
+     }
+    ],
+    [
+     {
+      "t": "1.2 ± 0.4"
+     }
+    ],
+    [
+     {
+      "t": "146 ± 55"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "A"
+     },
+     {
+      "t": "*",
+      "sup": true
+     }
+    ],
+    [
+     {
+      "t": "134.0 ± 33.6"
+     }
+    ],
+    [
+     {
+      "t": "0.0 ± 0.0"
+     }
+    ],
+    [
+     {
+      "t": "1478 ± 599"
+     }
+    ],
+    [
+     {
+      "t": "12.7 ± 4.3"
+     }
+    ],
+    [
+     {
+      "t": "1443 ± 418"
+     }
+    ]
+   ]
+  ],
+  "spec": "llllll",
+  "small": false,
+  "label": "tab:ci"
+ },
+ {
+  "type": "h2",
+  "text": "C. Heuristic vs. baselines and ablation"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Baselines are B1, Manhattan distance to the nearest undelivered stop, and B2, to the farthest one, both scaled by the cheapest possible cell cost α "
+   },
+   {
+    "t": "c",
+    "i": true
+   },
+   {
+    "t": "min",
+    "sub": true
+   },
+   {
+    "t": "=2.25. Table VII shows that all three give optimal plans, but TRM expands 3.5–4.2× fewer nodes and runs about 4× faster. The ablation (Table VIII) removes one component at a time: without the MST term A* expands 3.3× more nodes, and with Manhattan instead of relaxed-grid distances 2.8× more. Both components matter, and they work together: either alone is about as weak as B2."
+   }
+  ]
+ },
+ {
+  "type": "table",
+  "num": "VII",
+  "caption": [
+   {
+    "t": "A* with each heuristic (21 cities, mean ± 95% CI)"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "heuristic",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "ours exp.",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "expanded",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "ms",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "mem KB",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "B1: Manhattan-nearest"
+     }
+    ],
+    [
+     {
+      "t": "2812"
+     }
+    ],
+    [
+     {
+      "t": "6206 ± 1588"
+     }
+    ],
+    [
+     {
+      "t": "51.91 ± 11.56"
+     }
+    ],
+    [
+     {
+      "t": "3794 ± 629"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "B2: Manhattan-farthest"
+     }
+    ],
+    [
+     {
+      "t": "2178"
+     }
+    ],
+    [
+     {
+      "t": "5137 ± 1410"
+     }
+    ],
+    [
+     {
+      "t": "44.55 ± 10.43"
+     }
+    ],
+    [
+     {
+      "t": "3375 ± 607"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "TRM (ours)"
+     }
+    ],
+    [
+     {
+      "t": "735"
+     }
+    ],
+    [
+     {
+      "t": "1478 ± 599"
+     }
+    ],
+    [
+     {
+      "t": "12.44 ± 4.23"
+     }
+    ],
+    [
+     {
+      "t": "1443 ± 418"
+     }
+    ]
+   ]
+  ],
+  "spec": "lrlll",
+  "small": false,
+  "label": "tab:heur"
+ },
+ {
+  "type": "table",
+  "num": "VIII",
+  "caption": [
+   {
+    "t": "Ablation of TRM (A*)"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "heuristic",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "ours exp.",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "expanded (21)",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "ms (21)",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "TRM full"
+     }
+    ],
+    [
+     {
+      "t": "735"
+     }
+    ],
+    [
+     {
+      "t": "1478 ± 599"
+     }
+    ],
+    [
+     {
+      "t": "11.85 ± 4.16"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "TRM - MST term"
+     }
+    ],
+    [
+     {
+      "t": "2161"
+     }
+    ],
+    [
+     {
+      "t": "4873 ± 1445"
+     }
+    ],
+    [
+     {
+      "t": "32.66 ± 8.69"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "TRM - terrain/obstacle map"
+     }
+    ],
+    [
+     {
+      "t": "1584"
+     }
+    ],
+    [
+     {
+      "t": "4094 ± 1207"
+     }
+    ],
+    [
+     {
+      "t": "37.65 ± 9.38"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "neither (B1)"
+     }
+    ],
+    [
+     {
+      "t": "2812"
+     }
+    ],
+    [
+     {
+      "t": "6206 ± 1588"
+     }
+    ],
+    [
+     {
+      "t": "51.81 ± 11.44"
+     }
+    ]
+   ]
+  ],
+  "spec": "lrll",
+  "small": false,
+  "label": "tab:abl"
+ },
+ {
+  "type": "h2",
+  "text": "D. Inadmissible heuristic"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Table IX compares A*+TRM with faster but inadmissible choices. The sum-relaxed heuristic counts shared road once per stop. It returns a worse plan on 10 of 21 cities; the worst case, scenario S14, costs 115.75 instead of 87.5, a "
+   },
+   {
+    "t": "32.3% gap",
+    "b": true
+   },
+   {
+    "t": " (Fig. 10): it is pulled toward the centre of the stops and commits to a bad order. Weighted A* ("
+   },
+   {
+    "t": "w",
+    "i": true
+   },
+   {
+    "t": "=3) expands 17× fewer nodes but is 7.6% worse on average (14.2% on our instance)."
+   }
+  ]
+ },
+ {
+  "type": "table",
+  "num": "IX",
+  "caption": [
+   {
+    "t": "Inadmissible heuristics vs. optimal A*"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "method",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "ours cost",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "ours gap %",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "gap % (21)",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "worse",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "expanded (21)",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "A"
+     },
+     {
+      "t": "*",
+      "sup": true
+     },
+     {
+      "t": " + TRM (admissible)"
+     }
+    ],
+    [
+     {
+      "t": "98.75"
+     }
+    ],
+    [
+     {
+      "t": "0.00"
+     }
+    ],
+    [
+     {
+      "t": "0.00 ± 0.00"
+     }
+    ],
+    [
+     {
+      "t": "0"
+     }
+    ],
+    [
+     {
+      "t": "1478 ± 599"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "A"
+     },
+     {
+      "t": "*",
+      "sup": true
+     },
+     {
+      "t": " + sum-relaxed (inadmissible)"
+     }
+    ],
+    [
+     {
+      "t": "98.75"
+     }
+    ],
+    [
+     {
+      "t": "0.00"
+     }
+    ],
+    [
+     {
+      "t": "4.69 ± 4.08"
+     }
+    ],
+    [
+     {
+      "t": "10"
+     }
+    ],
+    [
+     {
+      "t": "1771 ± 800"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "WA"
+     },
+     {
+      "t": "*",
+      "sup": true
+     },
+     {
+      "t": " w=3 + TRM (inadmissible)"
+     }
+    ],
+    [
+     {
+      "t": "112.75"
+     }
+    ],
+    [
+     {
+      "t": "14.18"
+     }
+    ],
+    [
+     {
+      "t": "7.60 ± 3.03"
+     }
+    ],
+    [
+     {
+      "t": "19"
+     }
+    ],
+    [
+     {
+      "t": "87 ± 55"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "Greedy + TRM"
+     }
+    ],
+    [
+     {
+      "t": "120.25"
+     }
+    ],
+    [
+     {
+      "t": "21.77"
+     }
+    ],
+    [
+     {
+      "t": "26.95 ± 7.44"
+     }
+    ],
+    [
+     {
+      "t": "21"
+     }
+    ],
+    [
+     {
+      "t": "72 ± 33"
+     }
+    ]
+   ]
+  ],
+  "spec": "lrrlrl",
+  "small": false,
+  "label": "tab:inad"
+ },
+ {
+  "type": "h2",
+  "text": "E. IDS vs. A* under a memory limit"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "We cap the number of nodes held in memory (Table X). A* needs 1372 nodes on our instance and fails immediately below that. IDS keeps working with its table capped to the limit: at 2000 nodes it still finds its (fewest-moves) plan with 3.7× more expansions; at 1000 and 500 it degrades towards path-only search and exceeds the 1.5×10"
+   },
+   {
+    "t": "6",
+    "sup": true
+   },
+   {
+    "t": "-expansion budget. Pure path-only IDS (memory ≤ depth) solves the 1- and 2-stop sub-problems with at most 9 stored nodes but 17 949 expansions for 9 moves versus 39 for A*, and cannot finish the 3-stop problem within budget. IDS trades exponential time for linear memory; A* trades memory for speed."
+   }
+  ]
+ },
+ {
+  "type": "table",
+  "num": "X",
+  "caption": [
+   {
+    "t": "A* vs. IDS under a cap on stored nodes (our instance)"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "cap",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "A",
+     "b": true
+    },
+    {
+     "t": "*",
+     "sup": true,
+     "b": true
+    },
+    {
+     "t": " result",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "A",
+     "b": true
+    },
+    {
+     "t": "*",
+     "sup": true,
+     "b": true
+    },
+    {
+     "t": " exp.",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "IDS result",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "IDS cost",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "IDS exp.",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "IDS ms",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "500"
+     }
+    ],
+    [
+     {
+      "t": "out of memory"
+     }
+    ],
+    [
+     {
+      "t": "205"
+     }
+    ],
+    [
+     {
+      "t": "budget hit"
+     }
+    ],
+    [
+     {
+      "t": "–"
+     }
+    ],
+    [
+     {
+      "t": "1500001"
+     }
+    ],
+    [
+     {
+      "t": "3488.6"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "1000"
+     }
+    ],
+    [
+     {
+      "t": "out of memory"
+     }
+    ],
+    [
+     {
+      "t": "483"
+     }
+    ],
+    [
+     {
+      "t": "budget hit"
+     }
+    ],
+    [
+     {
+      "t": "–"
+     }
+    ],
+    [
+     {
+      "t": "1500001"
+     }
+    ],
+    [
+     {
+      "t": "3200.3"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "2000"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ],
+    [
+     {
+      "t": "735"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ],
+    [
+     {
+      "t": "118.8"
+     }
+    ],
+    [
+     {
+      "t": "114048"
+     }
+    ],
+    [
+     {
+      "t": "236.2"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "5000"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ],
+    [
+     {
+      "t": "735"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ],
+    [
+     {
+      "t": "118.8"
+     }
+    ],
+    [
+     {
+      "t": "30789"
+     }
+    ],
+    [
+     {
+      "t": "65.1"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "10000"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ],
+    [
+     {
+      "t": "735"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ],
+    [
+     {
+      "t": "118.8"
+     }
+    ],
+    [
+     {
+      "t": "30789"
+     }
+    ],
+    [
+     {
+      "t": "65.6"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "20000"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ],
+    [
+     {
+      "t": "735"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ],
+    [
+     {
+      "t": "118.8"
+     }
+    ],
+    [
+     {
+      "t": "30789"
+     }
+    ],
+    [
+     {
+      "t": "64.2"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "none"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ],
+    [
+     {
+      "t": "735"
+     }
+    ],
+    [
+     {
+      "t": "solved"
+     }
+    ],
+    [
+     {
+      "t": "118.8"
+     }
+    ],
+    [
+     {
+      "t": "30789"
+     }
+    ],
+    [
+     {
+      "t": "64.1"
+     }
+    ]
+   ]
+  ],
+  "spec": "lllllrr",
+  "small": false,
+  "label": "tab:mem"
+ },
+ {
+  "type": "h2",
+  "text": "F. Price of fog"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "The online agent (A*+TRM with replanning) is compared with the full-map plan (Table XI, Figs. 11 and 12). All runs deliver every parcel. With "
+   },
+   {
+    "t": "R",
+    "i": true
+   },
+   {
+    "t": "=2 the realised cost is 20.6% higher on average (1.0% on our instance) with 28 replans; the price falls to 4% at "
+   },
+   {
+    "t": "R",
+    "i": true
+   },
+   {
+    "t": "=5. Assuming unseen cells cost the mean seen terrain (“expected”) is consistently better than the optimistic assumption, because the agent stops counting on cheap unknown shortcuts."
+   }
+  ]
+ },
+ {
+  "type": "figure",
+  "items": [
+   {
+    "path": "/home/user/oel/results/figures/fig_fog_route.png",
+    "frac": 0.4,
+    "aspect": 1.0858050847457628,
+    "caption": [
+     {
+      "t": "Online run under fog (radius 2) vs. the full-map plan on our instance; cells never seen are faded."
+     }
+    ],
+    "num": "11"
+   },
+   {
+    "path": "/home/user/oel/results/figures/fig_fog_sweep.png",
+    "frac": 0.4,
+    "aspect": 1.003118503118503,
+    "caption": [
+     {
+      "t": "Extra cost caused by fog as a function of the visibility radius."
+     }
+    ],
+    "num": "12"
+   }
+  ]
+ },
+ {
+  "type": "table",
+  "num": "XI",
+  "caption": [
+   {
+    "t": "Fog radius sweep (21 cities, mean ± 95% CI)"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "unknown",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "radius",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "extra cost %",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "replans",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "expanded",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "optimistic"
+     }
+    ],
+    [
+     {
+      "t": "1"
+     }
+    ],
+    [
+     {
+      "t": "40.0 ± 10.8"
+     }
+    ],
+    [
+     {
+      "t": "37.9 ± 6.8"
+     }
+    ],
+    [
+     {
+      "t": "23153 ± 13335"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "optimistic"
+     }
+    ],
+    [
+     {
+      "t": "2"
+     }
+    ],
+    [
+     {
+      "t": "20.6 ± 8.8"
+     }
+    ],
+    [
+     {
+      "t": "28.4 ± 5.9"
+     }
+    ],
+    [
+     {
+      "t": "19992 ± 11503"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "optimistic"
+     }
+    ],
+    [
+     {
+      "t": "3"
+     }
+    ],
+    [
+     {
+      "t": "13.4 ± 6.6"
+     }
+    ],
+    [
+     {
+      "t": "25.4 ± 5.1"
+     }
+    ],
+    [
+     {
+      "t": "18147 ± 10777"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "optimistic"
+     }
+    ],
+    [
+     {
+      "t": "5"
+     }
+    ],
+    [
+     {
+      "t": "4.0 ± 2.0"
+     }
+    ],
+    [
+     {
+      "t": "18.0 ± 4.5"
+     }
+    ],
+    [
+     {
+      "t": "14242 ± 8580"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "expected"
+     }
+    ],
+    [
+     {
+      "t": "1"
+     }
+    ],
+    [
+     {
+      "t": "33.7 ± 12.2"
+     }
+    ],
+    [
+     {
+      "t": "30.4 ± 5.4"
+     }
+    ],
+    [
+     {
+      "t": "19173 ± 11772"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "expected"
+     }
+    ],
+    [
+     {
+      "t": "2"
+     }
+    ],
+    [
+     {
+      "t": "16.2 ± 6.9"
+     }
+    ],
+    [
+     {
+      "t": "22.7 ± 3.8"
+     }
+    ],
+    [
+     {
+      "t": "16404 ± 10488"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "expected"
+     }
+    ],
+    [
+     {
+      "t": "3"
+     }
+    ],
+    [
+     {
+      "t": "8.1 ± 4.1"
+     }
+    ],
+    [
+     {
+      "t": "19.1 ± 3.9"
+     }
+    ],
+    [
+     {
+      "t": "17655 ± 12526"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "expected"
+     }
+    ],
+    [
+     {
+      "t": "5"
+     }
+    ],
+    [
+     {
+      "t": "2.8 ± 1.5"
+     }
+    ],
+    [
+     {
+      "t": "14.9 ± 4.1"
+     }
+    ],
+    [
+     {
+      "t": "14031 ± 9936"
+     }
+    ]
+   ]
+  ],
+  "spec": "lrlll",
+  "small": false,
+  "label": "tab:fog"
+ },
+ {
+  "type": "h2",
+  "text": "G. Third twist"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Twists are plug-ins that may rescale, redirect or forbid a move and may add a clock period or a state slot. Three candidates are implemented and switched on with "
+   },
+   {
+    "t": "--third",
+    "code": true
+   },
+   {
+    "t": " (Table XII): "
+   },
+   {
+    "t": "tidal fords",
+    "i": true
+   },
+   {
+    "t": " (fords flood during phases 3–5 of a 6-step tide), "
+   },
+   {
+    "t": "heavy van",
+    "i": true
+   },
+   {
+    "t": " (cost grows with load and a loaded van resists drift) and "
+   },
+   {
+    "t": "priority deadline",
+    "i": true
+   },
+   {
+    "t": " (one stop within 15 moves). None makes a cell cheaper than "
+   },
+   {
+    "t": "w",
+    "i": true
+   },
+   {
+    "t": "("
+   },
+   {
+    "t": "v",
+    "i": true
+   },
+   {
+    "t": "), so TRM stays admissible. The group's choice will be confirmed with the instructor."
+   }
+  ]
+ },
+ {
+  "type": "table",
+  "num": "XII",
+  "caption": [
+   {
+    "t": "Candidate third twists on our instance (A*+TRM)"
+   }
+  ],
+  "header": [
+   [
+    {
+     "t": "third twist",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "period",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "states",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "opt. cost",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "steps",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "expanded",
+     "b": true
+    }
+   ]
+  ],
+  "rows": [
+   [
+    [
+     {
+      "t": "(none)"
+     }
+    ],
+    [
+     {
+      "t": "4"
+     }
+    ],
+    [
+     {
+      "t": "8912"
+     }
+    ],
+    [
+     {
+      "t": "98.75"
+     }
+    ],
+    [
+     {
+      "t": "20"
+     }
+    ],
+    [
+     {
+      "t": "735"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "tidal fords"
+     }
+    ],
+    [
+     {
+      "t": "12"
+     }
+    ],
+    [
+     {
+      "t": "25033"
+     }
+    ],
+    [
+     {
+      "t": "99.00"
+     }
+    ],
+    [
+     {
+      "t": "21"
+     }
+    ],
+    [
+     {
+      "t": "1239"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "heavy van"
+     }
+    ],
+    [
+     {
+      "t": "4"
+     }
+    ],
+    [
+     {
+      "t": "6376"
+     }
+    ],
+    [
+     {
+      "t": "91.55"
+     }
+    ],
+    [
+     {
+      "t": "17"
+     }
+    ],
+    [
+     {
+      "t": "289"
+     }
+    ]
+   ],
+   [
+    [
+     {
+      "t": "priority deadline"
+     }
+    ],
+    [
+     {
+      "t": "4"
+     }
+    ],
+    [
+     {
+      "t": "6337"
+     }
+    ],
+    [
+     {
+      "t": "98.75"
+     }
+    ],
+    [
+     {
+      "t": "20"
+     }
+    ],
+    [
+     {
+      "t": "1158"
+     }
+    ]
+   ]
+  ],
+  "spec": "lrrrrr",
+  "small": false,
+  "label": "tab:third"
+ },
+ {
+  "type": "h1",
+  "text": "VI. Conclusion"
+ },
+ {
+  "type": "p",
+  "runs": [
+   {
+    "t": "Wind drift and fog turn a grid path problem into a time-dependent, partially observable multi-stop search. Our TRM heuristic is provably admissible and consistent, has no violations on 21 cities, and makes A* 5.4× cheaper than UCS while keeping plans optimal. IDS is the right choice only under a tight memory cap, and inadmissible heuristics buy speed at up to 32% extra cost. The same planner, exposed as "
+   },
+   {
+    "t": "plan",
+    "code": true
+   },
+   {
+    "t": " and "
+   },
+   {
+    "t": "cost",
+    "code": true
+   },
+   {
+    "t": ", is the core of our semester project. Code and all results: "
+   },
+   {
+    "t": "https://github.com/anonymus10k987/OEL_AI",
+    "code": true
+   },
+   {
+    "t": " ("
+   },
+   {
+    "t": "python run_all.py",
+    "code": true
+   },
+   {
+    "t": ")."
+   }
+  ]
+ },
+ {
+  "type": "h1",
+  "text": "References",
+  "nonum": true
+ },
+ {
+  "type": "refs",
+  "items": [
+   [
+    {
+     "t": "S. Russell and P. Norvig, "
+    },
+    {
+     "t": "Artificial Intelligence: A Modern Approach",
+     "i": true
+    },
+    {
+     "t": ", 4th ed. Pearson, 2021."
+    }
+   ],
+   [
+    {
+     "t": "P. E. Hart, N. J. Nilsson, and B. Raphael, “A formal basis for the heuristic determination of minimum cost paths,” "
+    },
+    {
+     "t": "IEEE Trans. Syst. Sci. Cybern.",
+     "i": true
+    },
+    {
+     "t": ", vol. 4, no. 2, pp. 100–107, 1968."
+    }
+   ],
+   [
+    {
+     "t": "R. E. Korf, “Depth-first iterative-deepening: An optimal admissible tree search,” "
+    },
+    {
+     "t": "Artif. Intell.",
+     "i": true
+    },
+    {
+     "t": ", vol. 27, no. 1, pp. 97–109, 1985."
+    }
+   ],
+   [
+    {
+     "t": "S. Koenig and M. Likhachev, “Fast replanning for navigation in unknown terrain,” "
+    },
+    {
+     "t": "IEEE Trans. Robot.",
+     "i": true
+    },
+    {
+     "t": ", vol. 21, no. 3, pp. 354–363, 2005."
+    }
+   ]
+  ]
+ }
+]

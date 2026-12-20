@@ -21,8 +21,8 @@ plt.rcParams.update({
 })
 
 
-def add_stamp(fig, stamp, y=-0.01):
-    fig.text(0.5, y, stamp, ha="center", va="top", fontsize=6.5, color=BLUE)
+def add_stamp(fig, stamp, y=0.008):
+    fig.text(0.5, y, stamp, ha="center", va="bottom", fontsize=6.5, color=BLUE)
 
 
 def draw_grid(ax, grid, start, stops, terrain_cost=None, known=None, show_ids=True):
@@ -32,7 +32,7 @@ def draw_grid(ax, grid, start, stops, terrain_cost=None, known=None, show_ids=Tr
     ax.imshow(img, cmap=cmap, vmin=0, vmax=4, interpolation="nearest")
     if known is not None:
         fog = np.ma.masked_where(known, np.ones_like(grid, dtype=float))
-        ax.imshow(fog, cmap=ListedColormap(["#000000"]), alpha=0.25, interpolation="nearest")
+        ax.imshow(fog, cmap=ListedColormap(["#ffffff"]), alpha=0.6, interpolation="nearest")
     ax.set_xticks(np.arange(-.5, n, 1), minor=True)
     ax.set_yticks(np.arange(-.5, n, 1), minor=True)
     ax.grid(which="minor", color="#bdbdbd", linewidth=0.25)

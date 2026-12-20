@@ -68,7 +68,7 @@ Switch on with `--third <name>` or `twists.third_twist.name` in config.json.
 | Code (env, twists, 6 algorithms, heuristics, API) | done, tests pass |
 | Experiments + figures (run_all.py) | done |
 | Third twist | waiting for group choice + approval |
-| IEEE report | draft done: report/main.pdf (5 pages), tables auto-generated from results/ by run_all.py; recompile with `cd report && pdflatex main.tex` (twice) |
+| IEEE report | Word first, PDF exported from it: `report/OEL_report_692e1f34.docx` + `.pdf` (9 pages, single column, Word tables, VS Code-style screenshots of real code). Text source is `report/main.tex`; rebuild with `./report/word/build.sh` after `python run_all.py` (code_screenshot.py -> tex2blocks.py -> build_docx.js -> LibreOffice). Same pipeline as the project report. |
 | Semester project | not started |
 
 ## 8. Key results (full run)
@@ -80,4 +80,5 @@ Switch on with `--third <name>` or `twists.third_twist.name` in config.json.
 
 ## 9. Open questions
 - Third twist choice (above).
+- OEL asks for a 4-6 page IEEE report; the single-column Word version (user's request) is 9 pages. Raise with instructor if strict.
 - Wind/fog parameter choices are ours; confirm with instructor if they expect specific values.

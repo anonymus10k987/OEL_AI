@@ -49,7 +49,7 @@ def fog_sweep(inst, cfg, stamp):
                          "replans": fmt(*mean_ci(d.replans)[:2], 1), "expanded": fmt(*mean_ci(d.expanded)[:2], 0)})
     save_table(df(summ), "tab_fog_ci", "Fog radius sweep over 21 cities: mean ± 95% CI", stamp)
     # figure: price of fog vs radius
-    fig, ax = plt.subplots(figsize=(3.4, 2.3))
+    fig, ax = plt.subplots(figsize=(3.4, 3.3))
     for k, (mode, ls) in enumerate((("optimistic", "-o"), ("expected", "--s"))):
         ms, hs = zip(*[mean_ci(data[(data["unknown cost"] == mode) & (data.radius == R)]["price of fog %"])[:2] for R in radii])
         ax.errorbar([str(r) for r in radii], ms, yerr=hs, fmt=ls, color="black" if k == 0 else "#666666",
@@ -74,7 +74,7 @@ def fog_sweep(inst, cfg, stamp):
     draw_route(ax, P.path_cells(P.initial(), r.actions), 0, f"full map: cost {r.cost:g}")
     draw_route(ax, out["trajectory"], 1, f"fog r={fog.radius}: cost {out['cost']:g}, {out['replans']} replans", offset=0.15)
     ax.legend(loc="lower left", fontsize=6.5, framealpha=0.9)
-    ax.set_title("Fog: cells never seen are shaded")
+    ax.set_title("Fog: cells never seen are faded")
     save_fig(fig, "fig_fog_route", stamp)
 
 
