@@ -11,7 +11,7 @@ from deliveryagent.scenarios import make_scenario
 from deliveryagent.stats import fmt, mean_ci
 from deliveryagent.twists import twist_factory
 from deliveryagent.twists.fog import Fog, run_online
-from deliveryagent.viz import draw_grid, draw_route, plt, route_geometry, route_legend, route_text
+from deliveryagent.viz import map_panel, panel_figure, panels_legend, plt, route_geometry, route_text
 
 from .common import df, log, save_fig, save_table
 
@@ -48,19 +48,7 @@ def fog_sweep(inst, cfg, stamp):
                          "price of fog %": fmt(*mean_ci(d["price of fog %"])[:2], 1),
                          "replans": fmt(*mean_ci(d.replans)[:2], 1), "expanded": fmt(*mean_ci(d.expanded)[:2], 0)})
     save_table(df(summ), "tab_fog_ci", "Fog radius sweep over 21 cities: mean ± 95% CI", stamp)
-    # figure: price of fog vs radius
-    fig, ax = plt.subplots(figsize=(3.4, 3.3))
-    for k, (mode, ls) in enumerate((("optimistic", "-o"), ("expected", "--s"))):
-        ms, hs = zip(*[mean_ci(data[(data["unknown cost"] == mode) & (data.radius == R)]["price of fog %"])[:2] for R in radii])
-        ax.errorbar([str(r) for r in radii], ms, yerr=hs, fmt=ls, color="black" if k == 0 else "#666666",
-                    markersize=3.5, capsize=3, linewidth=1, markerfacecolor="white", label=f"unknown = {mode}")
-    ax.set_xlabel("fog radius (cells)")
-    ax.set_ylabel("extra cost vs full map (%)")
-    ax.grid(color="#d0d0d0", linewidth=0.4)
-    ax.legend(fontsize=7)
-    ax.set_title("Price of fog (21 cities, 95% CI)")
-    save_fig(fig, "fig_fog_sweep", stamp)
-    # trajectory figure on our instance at the configured radius
+    # figure: (a) the online run on our instance, (b) price of fog vs radius over 21 cities
     fog = Fog(**fcfg)
     out = run_online(inst, fog, twist_factory(inst), astar_trm)
     P, _ = build_problem(inst)
@@ -69,19 +57,38 @@ def fog_sweep(inst, cfg, stamp):
     for cell in out["trajectory"]:
         rr, cc = fog.visible(cell, inst.n)
         known[rr, cc] = True
-    fig, ax = plt.subplots(figsize=(3.4, 3.9))
-    draw_grid(ax, inst.grid, inst.start, inst.stops, known=known)
-    g0, g1 = route_geometry(P, r.actions), route_geometry(P, out["actions"])
+    g1 = route_geometry(P, out["actions"])
     assert g1["cells"] == out["trajectory"], "drawn fog route must match the executed trajectory"
-    draw_route(ax, g0, 0, f"full map: cost {r.cost:g}, {route_text(g0)}", offset=-0.11)
-    draw_route(ax, g1, 1, f"fog r={fog.radius}: cost {out['cost']:g}, {route_text(g1)}, {out['replans']} replans",
-               offset=0.11)
+    same = list(out["actions"]) == list(r.actions)
+    fig, axes = panel_figure(2)
+    ax = axes[0]
+    map_panel(ax, inst.grid, inst.start, inst.stops, g1,
+              f"(a) under fog, radius {fog.radius}: cost {out['cost']:g}\n{route_text(g1)}, {out['replans']} replans",
+              known=known)
+    from collections import Counter
+    for (rc, cc_), n in Counter(out["replan_cells"]).items():
+        ax.text(cc_ + 0.45, rc + 0.45, f"R{n}" if n > 1 else "R", fontsize=5, ha="center", va="center", zorder=10,
+                color="black", bbox=dict(boxstyle="square,pad=0.12", fc="#f2f2f2", ec="black", lw=0.4))
+    ax = axes[1]
+    for k, (mode, ls) in enumerate((("optimistic", "-o"), ("expected", "--s"))):
+        ms, hs = zip(*[mean_ci(data[(data["unknown cost"] == mode) & (data.radius == R)]["price of fog %"])[:2] for R in radii])
+        ax.errorbar(range(len(radii)), ms, yerr=hs, fmt=ls, color="black" if k == 0 else "#666666",
+                    markersize=3.5, capsize=3, linewidth=1, markerfacecolor="white", label=f"unseen cells {mode}")
+    ax.set_xticks(range(len(radii)))
+    ax.set_xticklabels([str(R) if R < inst.n else "no fog" for R in radii])
+    ax.set_box_aspect(1)
+    ax.set_title("(b) extra cost of fog, 21 cities\nmean and 95% CI", fontsize=7.5, pad=3)
+    ax.set_xlabel("fog radius (cells)", fontsize=7, labelpad=1)
+    ax.set_ylabel("extra cost vs full map (%)", fontsize=7, labelpad=1)
+    ax.tick_params(labelsize=6.5)
+    ax.grid(color="#d0d0d0", linewidth=0.4)
+    ax.legend(fontsize=6, frameon=False)
     from matplotlib.patches import Patch
-    ax.add_artist(ax.legend(handles=[Patch(facecolor="white", edgecolor="#9a9a9a", hatch="....", label="never seen")],
-                            loc="upper right", fontsize=6.5, framealpha=0.95))
-    route_legend(ax)
-    ax.set_title("Fog: cells never seen are faded")
-    save_fig(fig, "fig_fog_route", stamp)
+    extra = [Patch(facecolor="white", edgecolor="#9a9a9a", hatch="....", label="never seen"),
+             Patch(facecolor="#f2f2f2", edgecolor="black", label="R = replanned here")]
+    panels_legend(fig, axes[:1], inst.terrain_cost, extra)
+    save_fig(fig, "fig_fog", stamp, panels=True)
+    log(f"Fog route identical to full-map plan: {same}")
 
 
 def run(inst, cfg, stamp):

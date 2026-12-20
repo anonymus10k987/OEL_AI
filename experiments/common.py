@@ -52,12 +52,16 @@ def save_table(df, name, title, stamp, floatfmt=".2f"):
     log(f"\n[{name}] {title}\n{stamp}\n" + df.to_string(index=False))
 
 
-def save_fig(fig, name, stamp):
-    for ax in fig.axes:                         # IEEE style: the caption carries the title
-        ax.set_title("")
+def save_fig(fig, name, stamp, panels=False):
+    if not panels:
+        for ax in fig.axes:                     # IEEE style: the caption carries the title
+            ax.set_title("")
     if fig._suptitle is not None:
         fig._suptitle.set_text("")
-    fig.tight_layout(rect=(0, 0.055, 1, 1))     # leave a strip at the bottom for the stamp
+    if panels:                                  # small multiples: shared legend + stamp below the panels
+        fig.tight_layout(rect=(0, 0.215, 1, 1), w_pad=1.2)
+    else:
+        fig.tight_layout(rect=(0, 0.055, 1, 1))  # leave a strip at the bottom for the stamp
     add_stamp(fig, stamp)
     for ext in ("png", "pdf"):
         fig.savefig(os.path.join(FIG, f"{name}.{ext}"), bbox_inches="tight", pad_inches=0.04)

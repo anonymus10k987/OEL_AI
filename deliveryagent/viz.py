@@ -88,7 +88,7 @@ def route_geometry(problem, actions, s0=None):
     """
     s = problem.initial() if s0 is None else s0
     cells = [problem.world.cell(s[0])]
-    drift, waits = set(), {}
+    drift, waits, after = set(), {}, []
     for a in actions:
         c = problem.path_cells(s, [a])
         if a == "wait":
@@ -97,7 +97,8 @@ def route_geometry(problem, actions, s0=None):
             drift.add(len(cells))
         cells += c[1:]
         s, _ = problem.step(s, a)
-    return {"cells": cells, "drift": drift, "waits": waits, "actions": len(actions),
+        after.append(problem.world.cell(s[0]))
+    return {"cells": cells, "drift": drift, "waits": waits, "actions": len(actions), "after": after,
             "n_wait": sum(waits.values()), "n_drift": len(drift)}
 
 
@@ -197,3 +198,58 @@ def route_text(g):
     if g["n_drift"]:
         extra.append(f"{g['n_drift']} push" + ("es" if g["n_drift"] > 1 else ""))
     return f"{g['actions']} actions" + (f" ({', '.join(extra)})" if extra else "")
+
+
+# ------------------------------------------------------------ small multiples
+PANEL_IN = 2.3          # every map panel has the same size (inches), so figures line up in the report
+
+
+def panel_figure(n):
+    fig, axes = plt.subplots(1, n, figsize=(PANEL_IN * n + 0.25, PANEL_IN + 0.95), squeeze=False)
+    return fig, list(axes[0])
+
+
+def step_labels(ax, g, every=5, offset=0.0, avoid=()):
+    """Small step numbers along a route (action index after which the van is at that cell)."""
+    seen = set()
+    avoid = set(map(tuple, avoid))
+    for i, cell in enumerate(g["after"], start=1):
+        if (i % every and i != len(g["after"])) or cell in seen or cell in g["waits"]:
+            continue
+        seen.add(cell)
+        d = 0.85 if tuple(cell) in avoid else 0.42          # keep clear of stop / depot markers
+        ax.text(cell[1] + offset - d, cell[0] + offset - d, str(i), fontsize=5, ha="center", va="center",
+                zorder=9, bbox=dict(boxstyle="circle,pad=0.12", fc="white", ec="#555555", lw=0.4))
+
+
+def map_panel(ax, grid, start, stops, g, title, known=None, k=0, every=5):
+    draw_grid(ax, grid, start, stops, known=known)
+    draw_route(ax, g, k, None, offset=0.0)
+    step_labels(ax, g, every, avoid=list(stops) + [tuple(start)])
+    ax.set_title(title, fontsize=7.5, pad=3)
+    ax.set_xlabel("column", fontsize=7, labelpad=1)
+    ax.set_ylabel("row", fontsize=7, labelpad=1)
+    ax.tick_params(labelsize=6.5)
+
+
+def panels_legend(fig, axes, terrain_cost, extra_labels=()):
+    """One legend under all panels: terrain, markers, and the route symbols actually used."""
+    from matplotlib.lines import Line2D
+    used = set().union(*[getattr(a, "_route_extras", set()) for a in axes])
+    names = ["road", "grass", "mud", "ford"]
+    h = [Patch(facecolor=TERRAIN_SHADES[i], edgecolor="#7f7f7f", linewidth=0.5, label=f"{t} ({terrain_cost[t]})")
+         for i, t in enumerate(names)]
+    h.append(Patch(facecolor=WALL, label="blocked"))
+    h += marker_handles()
+    h.append(Line2D([], [], color="black", lw=1.6, label="route (arrow = direction)"))
+    h.append(Line2D([], [], ls="none", marker="o", markersize=5, markerfacecolor="white", markeredgecolor="#555555",
+                    label="$n$ = after action $n$"))
+    if "drift" in used:
+        h.append(Line2D([], [], color="#555555", lw=1.0, ls=(0, (1, 1)), marker=">", markersize=3.5,
+                        label="pushed by wind"))
+    if "wait" in used:
+        h.append(Line2D([], [], ls="none", marker="s", markersize=5, markerfacecolor="white",
+                        markeredgecolor="#555555", label="W$n$ = waited $n$ steps"))
+    h += list(extra_labels)
+    fig.legend(handles=h, loc="upper center", ncol=5 if len(fig.axes) > 2 else 4, frameon=False,
+               fontsize=6.3, columnspacing=1.0, handlelength=1.6, bbox_to_anchor=(0.5, 0.215))

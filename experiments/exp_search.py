@@ -7,8 +7,8 @@ from deliveryagent import search as S
 from deliveryagent.api import build_problem
 from deliveryagent.scenarios import make_scenario
 from deliveryagent.stats import fmt, mean_ci
-from deliveryagent.viz import (bar_with_ci, draw_grid, draw_route, plt, route_geometry, route_legend, route_text,
-                              terrain_legend)
+from deliveryagent.viz import (bar_with_ci, draw_grid, draw_route, map_panel, panel_figure, panels_legend, plt,
+                              route_geometry, route_legend, route_text, terrain_legend)
 
 from .common import ALGS, df, log, run_alg, save_fig, save_table
 
@@ -158,14 +158,12 @@ def inadmissible_case(inst, cfg, stamp):
     hs = H.HeuristicSet(P)
     r1, _ = run_alg(P, "A*", hs, "trm", memory=False)
     r2, _ = run_alg(P, "A*", hs, "sum_relaxed", memory=False)
-    fig, ax = plt.subplots(figsize=(3.4, 3.9))
-    draw_grid(ax, I.grid, I.start, I.stops)
     g1, g2 = route_geometry(P, r1.actions), route_geometry(P, r2.actions)
-    draw_route(ax, g1, 0, f"A*+TRM: cost {r1.cost:g}, {route_text(g1)}", offset=-0.11)
-    draw_route(ax, g2, 1, f"A*+sum: cost {r2.cost:g}, {route_text(g2)}", offset=0.11)
-    route_legend(ax)
-    ax.set_title(f"Inadmissible heuristic, city {I.instance_id}: gap {gap:.1f}%")
-    save_fig(fig, "fig_inadmissible_route", stamp)
+    fig, axes = panel_figure(2)
+    map_panel(axes[0], I.grid, I.start, I.stops, g1, f"(a) A*+TRM (admissible): cost {r1.cost:g}\n{route_text(g1)}")
+    map_panel(axes[1], I.grid, I.start, I.stops, g2, f"(b) A*+sum (inadmissible): cost {r2.cost:g}\n{route_text(g2)}")
+    panels_legend(fig, axes, I.terrain_cost)
+    save_fig(fig, "fig_inadmissible_route", stamp, panels=True)
     log(f"Worst inadmissible case: {I.instance_id} gap {gap:.2f}% (cost {r2.cost} vs {r1.cost})")
     return gap, I.instance_id
 
@@ -211,16 +209,14 @@ def memory_limit(inst, cfg, stamp):
 def route_figures(inst, stamp):
     P, _ = build_problem(inst)
     hs = H.HeuristicSet(P)
-    fig, ax = plt.subplots(figsize=(3.4, 3.95))
-    draw_grid(ax, inst.grid, inst.start, inst.stops)
+    fig, axes = panel_figure(3)
     for k, alg in enumerate(["A*", "BFS", "Greedy"]):
         r, _ = run_alg(P, alg, hs, "trm", memory=False)
         g = route_geometry(P, r.actions)
-        draw_route(ax, g, k, f"{alg}: cost {r.cost:g}, {route_text(g)}", offset=(k - 1) * 0.22)
-    route_legend(ax)
-    wind = inst.config["twists"]["wind_drift"]["schedule"]
-    ax.set_title(f"Routes on {inst.instance_id} (wind {''.join(wind)} per step)")
-    save_fig(fig, "fig_routes", stamp)
+        map_panel(axes[k], inst.grid, inst.start, inst.stops, g,
+                  f"({'abc'[k]}) {alg}: cost {r.cost:g}\n{route_text(g)}")
+    panels_legend(fig, axes, inst.terrain_cost)
+    save_fig(fig, "fig_routes", stamp, panels=True)
 
 
 # ------------------------------------------------------------------- C.4

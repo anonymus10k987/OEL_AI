@@ -48,35 +48,21 @@ A delivery agent starts at a depot and must visit every delivery stop at minimum
 
 \section{Problem Modelling}
 \subsection{Instance and cost map}
-The instance is generated at run time by the instructor's \texttt{oel\_instance.py} from our CMS IDs: a $20\times20$ grid with obstacle density 0.203, terrain costs road~3, grass~4, mud~6, ford~7, start $(12,10)$ and stops $s_1=(11,5)$, $s_2=(13,10)$, $s_3=(6,3)$ (Fig.~\ref{fig:map}). A viva change is a line in \texttt{config.json} or a \texttt{--set} flag, followed by \texttt{python run\_all.py --quick} ($\approx$50\,s).
+The instance is generated at run time by the instructor's \texttt{oel\_instance.py} from our CMS IDs: a $20\times20$ grid with obstacle density 0.203, terrain costs road~3, grass~4, mud~6, ford~7, start $(12,10)$ and stops $s_1=(11,5)$, $s_2=(13,10)$, $s_3=(6,3)$ (Fig.~\ref{fig:map}a). A viva change is a line in \texttt{config.json} or a \texttt{--set} flag, followed by \texttt{python run\_all.py --quick} ($\approx$50\,s).
 
-The grid is a NumPy \texttt{int8} array ($-1$ = blocked). The cost map is one vectorised lookup, \texttt{cost = lut[clip(grid,0)]} with \texttt{inf} on blocked cells. Table~\ref{tab:speed} compares it with a Python double loop; the two outputs are asserted equal. Appendix Fig.~\ref{fig:code-costmap} shows the code.
+The grid is a NumPy \texttt{int8} array ($-1$ = blocked). The cost map is one vectorised lookup, \texttt{cost = lut[clip(grid,0)]} with \texttt{inf} on blocked cells. Appendix Table~\ref{tab:speed} compares it with a Python double loop; the two outputs are asserted equal. Appendix Fig.~\ref{fig:code-costmap} shows the code.
 
 \begin{figure}[t]
 \centering
-\begin{minipage}[t]{0.40\linewidth}\centering
-\includegraphics[width=\linewidth]{fig_instance_map.pdf}
-\caption{Instance \texttt{692e1f34}. Triangle: depot; numbered circles: stops; light gray levels: terrain (cost in legend); dark gray: blocked.}\label{fig:map}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.40\linewidth}\centering
-\includegraphics[width=\linewidth]{fig_reflex_failure.pdf}
-\caption{The simple reflex agent (first 14 actions) delivers stop 2, then loops between (10,5) and (11,5) forever; A*+TRM reaches all stops. Each line is drawn on the right-hand side of its direction of travel, so a trip back and forth shows as two parallel lines; W marks a wait.}\label{fig:reflex}
-\end{minipage}
+\includegraphics[width=1.0\linewidth]{fig_map_reflex.pdf}
+\caption{Our city and why a reflex agent fails. (a) The generated 20$\times$20 instance: the van starts at the depot (triangle) and must visit stops 1--3. (b) The simple reflex agent always steps towards the nearest stop: it delivers stop 2, walks west to stop 1, then the wall north of (10,5) traps it between (10,5) and (11,5) for ever. (c) The goal-based A*+TRM agent plans the whole tour: it waits twice at the depot to time the wind, delivers stops 2, 1 and 3, and costs 94.75. Circled numbers give the number of actions taken when the van is at that cell; W$n$ marks $n$ waits.}\label{fig:map}\label{fig:reflex}
 \end{figure}
 
 
 
 
 
-\begin{table}[t]
-\centering
-\caption{Cost-map construction time (median)}
-\label{tab:speed}
-\begin{lrbox}{\fitbox}\begin{tabular}{lrrr}\toprule
-\tinput{generated/tab_costmap_speed.tex}
-\bottomrule\end{tabular}\end{lrbox}\fitout
-\tabstamp
-\end{table}
+
 
 \subsection{Twist 1: wind drift}
 The generator assigns the twist but no parameters, so we define them (all configurable). The wind direction follows a repeating schedule, one entry per time step (default E,E,S,S, period~4). Moving with the wind multiplies the entry cost by 0.75, against it by 1.5, across it by 1.0. A crosswind move into exposed terrain (grass or ford) drifts the agent one more cell downwind if that cell is free; the drift cell is entered (it can deliver a parcel) and costs its terrain cost $\times0.75$. The twist changes the cost function (direction- and time-dependent), the transition model (some moves land two cells away) and the state (the wind phase $t \bmod 4$ must be tracked). Its plug-in is shown in Appendix Fig.~\ref{fig:code-wind}. Table~\ref{tab:twist} shows its effect: four times as many states, 3860 drift transitions, and a 37\% higher optimal cost.
@@ -120,7 +106,7 @@ Table~\ref{tab:peas} lists the PEAS description including both twists.
 \emph{Partially observable}: fog hides cells beyond radius 2 (with $R=\infty$ it would be fully observable). \emph{Deterministic}: the wind schedule and tide cycle are known and drift is a fixed rule, so the next state is fixed by state and action; the agent's uncertainty comes only from not knowing the map. \emph{Sequential}: every move changes position, delivered set and wind phase, which affects later moves. \emph{Static}: the map does not change while the agent deliberates; the wind and tide advance only when the agent acts, so it is part of the state, not a dynamic environment. \emph{Discrete}: finite cells, four actions, discrete time. \emph{Single-agent}: no other agent acts in the OEL (the rival appears in the semester project). \emph{Known}: the rules (costs, wind, drift) are known to the agent.
 
 \subsection{Agent type}
-A \emph{model-based, goal-based} agent fits, using path cost as its utility. It needs a model (the knowledge map under fog, the wind and tide phase, the delivered set) and a goal (all stops delivered) and has to plan ahead because the cheapest move now (a crosswind step into grass) can drift it away. A \emph{simple reflex} agent fails. Our reflex rule ``step to the first neighbour that is closer in Manhattan distance to the nearest undelivered stop, else to the first free neighbour'' delivers $s_2$ and $s_1$, then targets $s_3=(6,3)$ from $(11,5)$: $(10,5)$ is closer, but from $(10,5)$ the wall at $(9,5)$ blocks progress and the fallback move goes back to $(11,5)$. Having no memory, it oscillates between $(10,5)$ and $(11,5)$ forever (Fig.~\ref{fig:reflex}), while A* finishes with cost 94.75.
+A \emph{model-based, goal-based} agent fits, using path cost as its utility. It needs a model (the knowledge map under fog, the wind and tide phase, the delivered set) and a goal (all stops delivered) and has to plan ahead because the cheapest move now (a crosswind step into grass) can drift it away. A \emph{simple reflex} agent fails. Our reflex rule ``step to the first neighbour that is closer in Manhattan distance to the nearest undelivered stop, else to the first free neighbour'' delivers $s_2$ and $s_1$, then targets $s_3=(6,3)$ from $(11,5)$: $(10,5)$ is closer, but from $(10,5)$ the wall at $(9,5)$ blocks progress and the fallback move goes back to $(11,5)$. Having no memory, it oscillates between $(10,5)$ and $(11,5)$ forever (Fig.~\ref{fig:map}b), while A* finishes with cost 94.75.
 
 
 
@@ -190,15 +176,10 @@ Table~\ref{tab:inst} shows our instance and Table~\ref{tab:ci} the 21 cities. UC
 
 \begin{figure}[t]
 \centering
-\begin{minipage}[t]{0.40\linewidth}\centering
-\includegraphics[width=\linewidth]{fig_routes.pdf}
-\caption{Routes found by A*, BFS and Greedy on our instance. Arrowheads show the direction of travel, dotted arrows a push by the wind, and W$n$ a wait of $n$ steps; the costs and action counts in the legend include them.}\label{fig:routes}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.40\linewidth}\centering
-\includegraphics[width=\linewidth]{fig_inadmissible_route.pdf}
-\caption{Worst case of the inadmissible sum heuristic: scenario S14, plan 31.4\% costlier than optimal (115.0 vs.\ 87.5). W$n$: waits, dotted arrows: wind pushes.}\label{fig:inad}
-\end{minipage}
+\includegraphics[width=1.0\linewidth]{fig_routes.pdf}
+\caption{Routes of three algorithms on our instance, one per panel. (a) A* (TRM) finds the cheapest tour, 94.75, using 3 waits to time the wind and tide. (b) BFS minimises the number of actions, not cost: the wind pushes it back and forth near the depot and it pays 116.75. (c) Greedy heads straight for the nearest stop, waits 3 steps at stop 1 and pays 121. Circled numbers: actions taken so far; dotted arrows: wind pushes; W$n$: waits.}\label{fig:routes}
 \end{figure}
+
 
 
 
@@ -228,7 +209,7 @@ Table~\ref{tab:inst} shows our instance and Table~\ref{tab:ci} the 21 cities. UC
 
 
 \subsection{Heuristic vs.\ baselines and ablation}
-Baselines are B1, Manhattan distance to the nearest undelivered stop, and B2, to the farthest one, both scaled by the cheapest possible cell cost $\alpha\,c_{\min}=2.25$. Table~\ref{tab:heur} shows that all three give optimal plans, but TRM expands 3.9--4.8$\times$ fewer nodes and runs 4--5$\times$ faster. The ablation (Table~\ref{tab:abl}) removes one component at a time: without the MST term A* expands $3.7\times$ more nodes, and with Manhattan instead of relaxed-grid distances $3.1\times$ more. Both components matter, and they work together: either alone is about as weak as B2.
+Baselines are B1, Manhattan distance to the nearest undelivered stop, and B2, to the farthest one, both scaled by the cheapest possible cell cost $\alpha\,c_{\min}=2.25$. Table~\ref{tab:heur} shows that all three give optimal plans, but TRM expands 3.9--4.8$\times$ fewer nodes and runs 4--5$\times$ faster. The ablation (Appendix Table~\ref{tab:abl}) removes one component at a time: without the MST term A* expands $3.7\times$ more nodes, and with Manhattan instead of relaxed-grid distances $3.1\times$ more. Both components matter, and they work together: either alone is about as weak as B2.
 
 \begin{table}[t]
 \centering
@@ -242,17 +223,7 @@ Baselines are B1, Manhattan distance to the nearest undelivered stop, and B2, to
 \tabstamp
 \end{table}
 
-\begin{table}[t]
-\centering
-\caption{Ablation of TRM (A*)}
-\label{tab:abl}
-\setlength{\tabcolsep}{3pt}
-\footnotesize
-\begin{lrbox}{\fitbox}\begin{tabular}{lrll}\toprule
-\tinput{generated/tab_ablation.tex}
-\bottomrule\end{tabular}\end{lrbox}\fitout
-\tabstamp
-\end{table}
+
 
 \subsection{Inadmissible heuristic}
 Table~\ref{tab:inad} compares A*+TRM with faster but inadmissible choices. The sum-relaxed heuristic counts shared road once per stop. It returns a worse plan on 11 of 21 cities; the worst case, scenario S14, costs 115.0 instead of 87.5, a \textbf{31.4\% gap} (Fig.~\ref{fig:inad}): it is pulled toward the centre of the stops and commits to a bad order. Weighted A* ($w=3$) expands $18\times$ fewer nodes but is 7.9\% worse on average (2.1\% on our instance).
@@ -272,36 +243,25 @@ Table~\ref{tab:inad} compares A*+TRM with faster but inadmissible choices. The s
 \tabstamp
 \end{table}
 
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.67\linewidth]{fig_inadmissible_route.pdf}
+\caption{Worst case of the inadmissible heuristic (scenario S14). (a) A* with TRM, which never overestimates, visits stops 4, 3, 1, 2 for cost 87.5. (b) A* with the inadmissible sum heuristic heads north to stops 2 and 1 first, has to come all the way back for 3 and 4, and pays 115.0, 31.4\% more. Same symbols as Fig.~\ref{fig:routes}.}\label{fig:inad}
+\end{figure}
+
 
 
 \subsection{IDS vs.\ A* under a memory limit}
-We cap the number of nodes held in memory (Table~\ref{tab:mem}). A* needs 2676 nodes on our instance and fails below that. IDS with an unbounded transposition table needs 7460 nodes, more than A*, because it remembers every state of the deepest iteration. With the table capped at 5000 entries or fewer, IDS falls back towards path-only search and exceeds the $1.5\times10^6$-expansion budget. Pure path-only IDS (memory $\le$ depth) solves the 1- and 2-stop sub-problems with at most 9 stored nodes, but needs 117\,611 expansions for 9 moves versus 42 for A*, and cannot finish the 3-stop problem within budget. IDS trades exponential time for linear memory; A* trades memory for speed.
+We cap the number of nodes held in memory (Appendix Table~\ref{tab:mem}). A* needs 2676 nodes on our instance and fails below that. IDS with an unbounded transposition table needs 7460 nodes, more than A*, because it remembers every state of the deepest iteration. With the table capped at 5000 entries or fewer, IDS falls back towards path-only search and exceeds the $1.5\times10^6$-expansion budget. Pure path-only IDS (memory $\le$ depth) solves the 1- and 2-stop sub-problems with at most 9 stored nodes, but needs 117\,611 expansions for 9 moves versus 42 for A*, and cannot finish the 3-stop problem within budget. IDS trades exponential time for linear memory; A* trades memory for speed.
 
-\begin{table}[t]
-\centering
-\caption{A* vs.\ IDS under a cap on stored nodes (our instance)}
-\label{tab:mem}
-\setlength{\tabcolsep}{2pt}
-\footnotesize
-\begin{lrbox}{\fitbox}\begin{tabular}{lllllrr}\toprule
-\tinput{generated/tab_memory_limit.tex}
-\bottomrule\end{tabular}\end{lrbox}\fitout
-\tabstamp
-\end{table}
 
 \subsection{Price of fog}
-The online agent (A*+TRM with replanning) is compared with the full-map plan (Figs.~\ref{fig:fogroute} and~\ref{fig:fog}; full numbers in Appendix Table~\ref{tab:fog}). All runs deliver every parcel. With $R=2$ the realised cost is 20.5\% higher on average (0\% on our instance) with 27 replans; the price falls to 4.8\% at $R=5$. The wait action matters here: without it the van could be trapped beside a flooded ford it had not seen. Assuming unseen cells cost the mean seen terrain (``expected'') is consistently better than the optimistic assumption, because the agent stops counting on cheap unknown shortcuts.
+The online agent (A*+TRM with replanning) is compared with the full-map plan (Fig.~\ref{fig:fog}; full numbers in Appendix Table~\ref{tab:fog}). All runs deliver every parcel. With $R=2$ the realised cost is 20.5\% higher on average (0\% on our instance) with 27 replans; the price falls to 4.8\% at $R=5$. The wait action matters here: without it the van could be trapped beside a flooded ford it had not seen. Assuming unseen cells cost the mean seen terrain (``expected'') is consistently better than the optimistic assumption, because the agent stops counting on cheap unknown shortcuts.
 
 \begin{figure}[t]
 \centering
-\begin{minipage}[t]{0.40\linewidth}\centering
-\includegraphics[width=\linewidth]{fig_fog_route.pdf}
-\caption{Online run under fog (radius 2) vs.\ the full-map plan on our instance; dotted cells were never seen. After 10 replans the executed route is the same as the full-map route (both cost 94.75), so the two lines run side by side.}\label{fig:fogroute}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.40\linewidth}\centering
-\includegraphics[width=\linewidth]{fig_fog_sweep.pdf}
-\caption{Extra cost caused by fog as a function of the visibility radius.}\label{fig:fog}
-\end{minipage}
+\includegraphics[width=0.67\linewidth]{fig_fog.pdf}
+\caption{The price of fog. (a) Our van under fog of radius 2: dotted cells were never seen, and R marks each cell where newly seen terrain made it replan (10 times). It still ends on the full-map optimum, cost 94.75. (b) Over 21 cities the extra cost falls from 43\% at radius 1 to 0 without fog; assuming unseen cells have average cost (dashed) beats assuming they are free (solid).}\label{fig:fogroute}\label{fig:fog}
 \end{figure}
 
 
@@ -353,6 +313,40 @@ Screenshots of the key parts of our implementation, taken in VS Code from the re
 \caption{Nodes expanded and peak memory per algorithm, mean and 95\% CI over 21 cities (log scale).}
 \label{fig:algci}
 \end{figure}
+
+\begin{table}[t]
+\centering
+\caption{A* vs.\ IDS under a cap on stored nodes (our instance)}
+\label{tab:mem}
+\setlength{\tabcolsep}{2pt}
+\footnotesize
+\begin{lrbox}{\fitbox}\begin{tabular}{lllllrr}\toprule
+\tinput{generated/tab_memory_limit.tex}
+\bottomrule\end{tabular}\end{lrbox}\fitout
+\tabstamp
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Ablation of TRM (A*)}
+\label{tab:abl}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{lrbox}{\fitbox}\begin{tabular}{lrll}\toprule
+\tinput{generated/tab_ablation.tex}
+\bottomrule\end{tabular}\end{lrbox}\fitout
+\tabstamp
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Cost-map construction time (median)}
+\label{tab:speed}
+\begin{lrbox}{\fitbox}\begin{tabular}{lrrr}\toprule
+\tinput{generated/tab_costmap_speed.tex}
+\bottomrule\end{tabular}\end{lrbox}\fitout
+\tabstamp
+\end{table}
 
 \begin{table}[t]
 \centering
