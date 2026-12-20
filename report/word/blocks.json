@@ -237,9 +237,9 @@
   "type": "figure",
   "items": [
    {
-    "path": "/home/user/oel/results/figures/code_costmap.png",
-    "frac": 0.72,
-    "aspect": 0.5357142857142857,
+    "path": "/home/user/oel/report/screenshots/code_costmap.png",
+    "frac": 0.68,
+    "aspect": 0.2123222748815166,
     "caption": [
      {
       "t": "Vectorised cost map and the plain-loop baseline ("
@@ -407,9 +407,9 @@
   "type": "figure",
   "items": [
    {
-    "path": "/home/user/oel/results/figures/code_wind.png",
-    "frac": 0.72,
-    "aspect": 0.6035714285714285,
+    "path": "/home/user/oel/report/screenshots/code_wind.png",
+    "frac": 0.76,
+    "aspect": 0.5004226542688082,
     "caption": [
      {
       "t": "The wind-drift twist edits each proposed move ("
@@ -924,9 +924,9 @@
   "type": "figure",
   "items": [
    {
-    "path": "/home/user/oel/results/figures/code_successors.png",
-    "frac": 0.72,
-    "aspect": 0.7392857142857143,
+    "path": "/home/user/oel/report/screenshots/code_successors.png",
+    "frac": 0.8,
+    "aspect": 0.6224899598393574,
     "caption": [
      {
       "t": "Successor function of the delivery problem ("
@@ -969,9 +969,9 @@
   "type": "figure",
   "items": [
    {
-    "path": "/home/user/oel/results/figures/code_astar.png",
-    "frac": 0.72,
-    "aspect": 0.875,
+    "path": "/home/user/oel/report/screenshots/code_astar.png",
+    "frac": 0.68,
+    "aspect": 0.6303939962476548,
     "caption": [
      {
       "t": "Main loop of the best-first search shared by UCS, Greedy and A* ("
@@ -1274,9 +1274,9 @@
   "type": "figure",
   "items": [
    {
-    "path": "/home/user/oel/results/figures/code_trm.png",
-    "frac": 0.72,
-    "aspect": 0.2869047619047619,
+    "path": "/home/user/oel/report/screenshots/code_trm.png",
+    "frac": 0.7,
+    "aspect": 0.23985239852398524,
     "caption": [
      {
       "t": "The TRM heuristic: nearest relaxed distance plus cached MST ("
