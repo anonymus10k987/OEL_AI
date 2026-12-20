@@ -21,6 +21,15 @@ for d in (TAB, FIG):
 _LOG = []
 
 
+def set_output(folder):
+    """Send tables/figures/log to another folder (used by --quick so the full results stay intact)."""
+    global OUT, TAB, FIG
+    OUT = folder
+    TAB, FIG = os.path.join(OUT, "tables"), os.path.join(OUT, "figures")
+    for d in (TAB, FIG):
+        os.makedirs(d, exist_ok=True)
+
+
 def log(msg=""):
     print(msg, flush=True)
     _LOG.append(str(msg))

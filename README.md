@@ -1,49 +1,82 @@
-# CS-370 OEL: Autonomous Delivery Agent
+# Autonomous Delivery Agent — CS-370 Artificial Intelligence, Open Ended Lab
 
-**Group:** Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)
-**Instance:** `692e1f34` (20x20 grid, start (12,10), 3 stops, twists: fog + wind drift)
+| Member | CMS ID |
+|---|---|
+| Amna Siddiqui | 503743 |
+| Faiza Ilyas | 506156 |
+| M. Abdullah | 505231 |
 
-## Quick start
+**Instance `692e1f34`** (generated from our CMS IDs by `oel_instance.py`): 20×20 grid, obstacle density 0.203,
+terrain costs road 3 / grass 4 / mud 6 / ford 7, start (12, 10), stops (11, 5), (13, 10), (6, 3),
+assigned twists **wind drift** and **fog (partial observability)**.
+
+A delivery agent must visit every stop at minimum cost. We formulate this as one search problem
+(state = position, delivered set, wind phase), implement BFS, UCS, DLS, IDS, Greedy best-first and A\* from
+scratch, and design our own heuristic, **TRM** (Terrain-aware Relaxed MST), which is proven admissible and
+consistent and checked on every reachable state of 21 cities.
+
+## Deliverables
+
+| Deliverable | Where |
+|---|---|
+| Source code | `deliveryagent/` (model, twists, search, heuristics), `experiments/` (report experiments) |
+| One command for all results | `python run_all.py` |
+| Requirements | `requirements.txt` |
+| Tests | `tests/` (`python -m pytest -q`) |
+| Report (IEEE) | `report/OEL_report_692e1f34.pdf` (Word source: `report/OEL_report_692e1f34.docx`) |
+| Generated tables and figures | `results/tables/`, `results/figures/`, console log in `results/console_log.txt` |
+
+## Setup and running
 
 ```bash
 pip install -r requirements.txt
-python run_all.py            # every table and figure of the report (~6 min)
-python run_all.py --quick    # our instance only (~20 s), use this at the viva
+python run_all.py            # every table and figure in the report (about 6 minutes)
+python run_all.py --quick    # our instance only, written to results_quick/ (about 20 seconds)
 python -m pytest -q          # correctness checks
 ```
 
-Outputs: `results/tables/*.csv|*.md`, `results/figures/*.png|*.pdf`, `results/console_log.txt`.
-Every output carries the member stamp from `oel_instance.stamp()`.
+Every console line, table and figure carries the member stamp from `oel_instance.stamp()`.
 
-## Viva: changing one parameter
+## Changing a parameter (viva)
 
 The instance is generated at run time from the CMS IDs in `config.json`; nothing is hard-coded.
-Edit `config.json` or pass `--set` (value is JSON):
+Change a value in `config.json` or pass `--set key.path=<JSON>`, then rerun:
 
 ```bash
 python run_all.py --quick --set 'overrides.delivery_stops=[[11,5],[13,10],[6,4]]'
 python run_all.py --quick --set 'overrides.terrain_cost={"mud": 9}'
 python run_all.py --quick --set 'overrides.start=[12,12]'
+python run_all.py --quick --set 'overrides.blocked=[[11,6]]'
 python run_all.py --quick --set 'twists.wind_drift.schedule=["N","N","W","W"]'
 python run_all.py --quick --set twists.fog_partial_observability.radius=3
-python run_all.py --quick --third tidal_fords
 ```
 
-## Layout
+## Twists
 
-| Path | What |
+- **Wind drift.** The wind follows a repeating schedule (default E, E, S, S). Tailwind ×0.75, headwind ×1.5,
+  crosswind ×1.0. A crosswind move onto grass or ford is pushed one more cell downwind if that cell is free.
+- **Fog.** The agent sees terrain within radius 2, plans on a belief map (unseen cells assumed free) and
+  replans when new cells change its plan.
+- **Third twist.** Proposed by the group, pending instructor approval. Candidates are implemented as plug-ins
+  (`deliveryagent/twists/third_options.py`) and enabled with `python run_all.py --third tidal_fords`
+  (or `heavy_van`, `priority_deadline`).
+
+## Code layout
+
+| Path | Contents |
 |---|---|
-| `oel_instance.py` | instructor's generator (unmodified) |
+| `oel_instance.py` | instructor's instance generator (unmodified) |
 | `config.json` | members, viva overrides, twist settings, experiment settings |
-| `deliveryagent/instance.py` | loads the instance, vectorised vs loop cost map (Part A.1) |
-| `deliveryagent/world.py` | grid world + delivery search problem (state = cell, delivered mask, time phase, twist slots) |
-| `deliveryagent/search.py` | BFS, UCS, DLS, IDS, Greedy, A* (from scratch) |
-| `deliveryagent/heuristics.py` | baselines, our TRM heuristic, inadmissible heuristic, admissibility/consistency checker |
-| `deliveryagent/twists/` | plug-in twists: `wind.py`, `fog.py` (online replanning), `third_options.py` |
-| `deliveryagent/api.py` | `plan(start, goals)` and `cost(a, b)` for the semester project |
-| `deliveryagent/reflex.py` | simple reflex agent (Part A.4 failure demo) |
+| `deliveryagent/instance.py` | loads the instance; vectorised vs. loop cost map |
+| `deliveryagent/world.py` | grid world and delivery search problem |
+| `deliveryagent/search.py` | BFS, UCS, DLS, IDS, Greedy, A\* |
+| `deliveryagent/heuristics.py` | baselines, TRM, inadmissible heuristic, admissibility/consistency checker |
+| `deliveryagent/twists/` | wind drift, fog (online replanning), third-twist candidates |
+| `deliveryagent/reflex.py` | simple reflex agent (why it fails) |
+| `deliveryagent/api.py` | `plan(start, goals)` and `cost(a, b)`, reused by the semester project |
 | `experiments/` | one module per report section, called by `run_all.py` |
-| `report/` | IEEE report: `OEL_report_692e1f34.docx` and `.pdf`, built by `report/word/build.sh` from `main.tex` |
-| `PROJECT_BRIEF.md` | full context, decisions, status, open questions |
+| `report/` | the report, its LaTeX text source, the code screenshots and the Word build (`report/word/build.sh`) |
 
-No library search implementations are used. Only numpy, scipy (t-quantile), pandas, matplotlib.
+## Libraries
+
+numpy, scipy (t-quantile for confidence intervals), pandas, matplotlib. No library search implementations are used.

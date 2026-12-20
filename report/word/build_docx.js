@@ -281,6 +281,7 @@ for (const b of blocks) {
     case "h1":
       body.push(para([new TextRun({ text: b.text, font: FONT, size: 20, smallCaps: true, bold: true })], {
         alignment: AlignmentType.CENTER, spacing: { before: 240, after: 120 }, keepNext: true, keepLines: true,
+        pageBreakBefore: !!b.pagebreak,
       }));
       break;
     case "h2":

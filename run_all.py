@@ -1,7 +1,7 @@
 """Reproduce every table and figure of the OEL report with one command.
 
     python run_all.py                      # everything (instance + 20 scenarios)
-    python run_all.py --quick              # our instance only (viva: under a minute)
+    python run_all.py --quick              # our instance only, written to results_quick/ (viva: ~20 s)
     python run_all.py --set overrides.start=[12,11]          # viva parameter change
     python run_all.py --set twists.wind_drift.schedule='["N","N","E","E"]'
     python run_all.py --third tidal_fords  # plug in a third twist
@@ -23,7 +23,7 @@ os.chdir(ROOT)
 from deliveryagent.instance import load_config, load_instance  # noqa: E402
 from deliveryagent.twists import build_twists  # noqa: E402
 from experiments import exp_part_a, exp_search, exp_twists, latex_tables  # noqa: E402
-from experiments.common import flush_log, log  # noqa: E402
+from experiments.common import flush_log, log, set_output  # noqa: E402
 
 
 def main():
@@ -40,6 +40,7 @@ def main():
     cfg = load_config(args.config, sets)
     if args.quick:
         cfg["experiments"]["n_scenarios"] = 0
+        set_output(os.path.join(ROOT, "results_quick"))   # keep the full results in results/ intact
     if args.scenarios is not None:
         cfg["experiments"]["n_scenarios"] = args.scenarios
     t0 = time.time()

@@ -59,7 +59,9 @@ def compare_algorithms(inst, cfg, stamp):
         summary.append(row)
     save_table(df(summary), "tab_algorithms_ci",
                f"Algorithms over our instance + {cfg['experiments']['n_scenarios']} seeded scenarios: mean ± 95% CI (solved runs)", stamp)
-    data.to_csv("results/tables/raw_algorithms.csv", index=False)
+    import os
+    from . import common
+    data.to_csv(os.path.join(common.TAB, "raw_algorithms.csv"), index=False)
     # figure: expanded and runtime with CI
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.4))
     for ax, col, lab in ((axes[0], "expanded", "nodes expanded (log)"), (axes[1], "peak memory KB", "peak memory KB (log)")):

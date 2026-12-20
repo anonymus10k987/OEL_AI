@@ -362,7 +362,7 @@ ALGS = {
 }
 
 # split body into tokens: environments and paragraphs
-pat = re.compile(r"\\section\{|\\subsection\{|\\begin\{(table|figure|algorithm|itemize|lemma|theorem|proof|equation)\}")
+pat = re.compile(r"\\section\*\{|\\section\{|\\subsection\{|\\begin\{(table|figure|algorithm|itemize|lemma|theorem|proof|equation)\}")
 pos = 0
 pending = ""
 
@@ -381,6 +381,11 @@ while True:
         break
     emit_text(body[pos:m.start()])
     tok = m.group(0)
+    if tok.startswith("\\section*"):
+        name, pos = brace(body, m.end() - 1)
+        sub = 0
+        blocks.append({"type": "h1", "text": "".join(r["t"] for r in text_runs(name)), "nonum": True, "pagebreak": True})
+        continue
     if tok.startswith("\\section"):
         name, pos = brace(body, m.end() - 1)
         sec += 1

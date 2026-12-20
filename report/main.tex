@@ -50,7 +50,7 @@ A delivery agent starts at a depot and must visit every delivery stop at minimum
 \subsection{Instance and cost map}
 The instance is generated at run time by the instructor's \texttt{oel\_instance.py} from our CMS IDs: a $20\times20$ grid with obstacle density 0.203, terrain costs road~3, grass~4, mud~6, ford~7, start $(12,10)$ and stops $s_1=(11,5)$, $s_2=(13,10)$, $s_3=(6,3)$ (Fig.~\ref{fig:map}). A viva change is a line in \texttt{config.json} or a \texttt{--set} flag, followed by \texttt{python run\_all.py --quick} ($\approx$20\,s).
 
-The grid is a NumPy \texttt{int8} array ($-1$ = blocked). The cost map is one vectorised lookup, \texttt{cost = lut[clip(grid,0)]} with \texttt{inf} on blocked cells. Table~\ref{tab:speed} compares it with a Python double loop; the two outputs are asserted equal. Fig.~\ref{fig:code-costmap} shows the code.
+The grid is a NumPy \texttt{int8} array ($-1$ = blocked). The cost map is one vectorised lookup, \texttt{cost = lut[clip(grid,0)]} with \texttt{inf} on blocked cells. Table~\ref{tab:speed} compares it with a Python double loop; the two outputs are asserted equal. Appendix Fig.~\ref{fig:code-costmap} shows the code.
 
 \begin{figure}[t]
 \centering
@@ -63,12 +63,7 @@ The grid is a NumPy \texttt{int8} array ($-1$ = blocked). The cost map is one ve
 \caption{The simple reflex agent loops between (10,5) and (11,5); A*+TRM reaches all stops.}\label{fig:reflex}
 \end{minipage}
 \end{figure}
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.68\linewidth]{code_costmap.png}
-\caption{Vectorised cost map and the plain-loop baseline (\texttt{deliveryagent/instance.py}).}
-\label{fig:code-costmap}
-\end{figure}
+
 
 
 
@@ -84,14 +79,9 @@ The grid is a NumPy \texttt{int8} array ($-1$ = blocked). The cost map is one ve
 \end{table}
 
 \subsection{Twist 1: wind drift}
-The generator assigns the twist but no parameters, so we define them (all configurable). The wind direction follows a repeating schedule, one entry per time step (default E,E,S,S, period~4). Moving with the wind multiplies the entry cost by 0.75, against it by 1.5, across it by 1.0. A crosswind move into exposed terrain (grass or ford) drifts the agent one more cell downwind if that cell is free; the drift cell is entered (it can deliver a parcel) and costs its terrain cost $\times0.75$. The twist changes the cost function (direction- and time-dependent), the transition model (some moves land two cells away) and the state (the wind phase $t \bmod 4$ must be tracked). Its plug-in is shown in Fig.~\ref{fig:code-wind}. Table~\ref{tab:twist} shows its effect: four times as many states, 3860 drift transitions, and a 37\% higher optimal cost.
+The generator assigns the twist but no parameters, so we define them (all configurable). The wind direction follows a repeating schedule, one entry per time step (default E,E,S,S, period~4). Moving with the wind multiplies the entry cost by 0.75, against it by 1.5, across it by 1.0. A crosswind move into exposed terrain (grass or ford) drifts the agent one more cell downwind if that cell is free; the drift cell is entered (it can deliver a parcel) and costs its terrain cost $\times0.75$. The twist changes the cost function (direction- and time-dependent), the transition model (some moves land two cells away) and the state (the wind phase $t \bmod 4$ must be tracked). Its plug-in is shown in Appendix Fig.~\ref{fig:code-wind}. Table~\ref{tab:twist} shows its effect: four times as many states, 3860 drift transitions, and a 37\% higher optimal cost.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.76\linewidth]{code_wind.png}
-\caption{The wind-drift twist edits each proposed move (\texttt{deliveryagent/twists/wind.py}).}
-\label{fig:code-wind}
-\end{figure}
+
 
 \begin{table}[t]
 \centering
@@ -132,24 +122,14 @@ A \emph{model-based, goal-based} agent fits, using path cost as its utility. It 
 
 
 \section{Search Formulation and Algorithms}
-\textbf{State} $s=(p, m, \phi, x)$: cell $p$, bitmask $m$ of delivered stops, wind phase $\phi = t \bmod L$ where $L$ is the lcm of the twists' periods (4 here), and a tuple $x$ of slots for twists that need more memory (empty for our two twists). \textbf{Initial state}: $(\text{depot}, 0, 0, ())$. \textbf{Actions}: N, S, E, W into a free in-grid cell. \textbf{Transition}: the move is passed through each twist plug-in, which can rescale its cost, append a drift cell, or forbid it; every stop among the entered cells is marked delivered; $\phi \leftarrow (\phi+1) \bmod L$. \textbf{Step cost}: terrain cost of the entered cell times the wind factor, plus the drift cell cost. \textbf{Goal}: $m$ has all bits set. Our instance has 8912 reachable states and 27\,208 transitions. Fig.~\ref{fig:code-succ} shows the successor function.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.80\linewidth]{code_successors.png}
-\caption{Successor function of the delivery problem (\texttt{deliveryagent/world.py}).}
-\label{fig:code-succ}
-\end{figure}
+\textbf{State} $s=(p, m, \phi, x)$: cell $p$, bitmask $m$ of delivered stops, wind phase $\phi = t \bmod L$ where $L$ is the lcm of the twists' periods (4 here), and a tuple $x$ of slots for twists that need more memory (empty for our two twists). \textbf{Initial state}: $(\text{depot}, 0, 0, ())$. \textbf{Actions}: N, S, E, W into a free in-grid cell. \textbf{Transition}: the move is passed through each twist plug-in, which can rescale its cost, append a drift cell, or forbid it; every stop among the entered cells is marked delivered; $\phi \leftarrow (\phi+1) \bmod L$. \textbf{Step cost}: terrain cost of the entered cell times the wind factor, plus the drift cell cost. \textbf{Goal}: $m$ has all bits set. Our instance has 8912 reachable states and 27\,208 transitions. Appendix Fig.~\ref{fig:code-succ} shows the successor function.
 
 
-All six algorithms are written from scratch on this interface, following~\cite{aima,hart,korf}. BFS is a graph search with the goal test at generation (fewest moves). UCS, Greedy and A* share one best-first routine with a binary heap and lazy deletion; A* reopens a node when a cheaper path is found. DLS is a recursive depth-first search with path cycle checking and a transposition table storing the smallest depth at which each state was reached; its limit is $2\times$ the length of a Manhattan nearest-neighbour tour, chosen without solving. IDS calls DLS with limits $0,1,2,\dots$; its table can be capped at $M$ entries to bound memory. Each run records nodes expanded, peak nodes held (frontier plus reached table, or path plus table), runtime, and peak memory via \texttt{tracemalloc} in a separate run. The shared best-first routine used by UCS, Greedy and A* is shown in Fig.~\ref{fig:code-astar}.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.68\linewidth]{code_astar.png}
-\caption{Main loop of the best-first search shared by UCS, Greedy and A* (\texttt{deliveryagent/search.py}).}
-\label{fig:code-astar}
-\end{figure}
+
+All six algorithms are written from scratch on this interface, following~\cite{aima,hart,korf}. BFS is a graph search with the goal test at generation (fewest moves). UCS, Greedy and A* share one best-first routine with a binary heap and lazy deletion; A* reopens a node when a cheaper path is found. DLS is a recursive depth-first search with path cycle checking and a transposition table storing the smallest depth at which each state was reached; its limit is $2\times$ the length of a Manhattan nearest-neighbour tour, chosen without solving. IDS calls DLS with limits $0,1,2,\dots$; its table can be capped at $M$ entries to bound memory. Each run records nodes expanded, peak nodes held (frontier plus reached table, or path plus table), runtime, and peak memory via \texttt{tracemalloc} in a separate run. The shared best-first routine used by UCS, Greedy and A* is shown in Appendix Fig.~\ref{fig:code-astar}.
+
+
 
 
 \section{Heuristic: Terrain-aware Relaxed MST}
@@ -157,14 +137,9 @@ Let $\alpha=\min(0.75, 1.5, 1.0)=0.75$ be the smallest wind factor and $w(v)=\al
 \begin{equation}
 h_{\mathrm{TRM}}(s) = \min_{u\in U} D(p\to u) + \mathrm{MST}_{\bar{D}}(U),
 \end{equation}
-where the MST weight is computed by Prim's algorithm and cached per mask. TRM differs from textbook heuristics in two ways: its distances are obstacle- and terrain-aware and exact in the relaxed grid, and it lower-bounds the whole remaining tour, not one leg. Its implementation is in Fig.~\ref{fig:code-trm}.
+where the MST weight is computed by Prim's algorithm and cached per mask. TRM differs from textbook heuristics in two ways: its distances are obstacle- and terrain-aware and exact in the relaxed grid, and it lower-bounds the whole remaining tour, not one leg. Its implementation is in Appendix Fig.~\ref{fig:code-trm}.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.70\linewidth]{code_trm.png}
-\caption{The TRM heuristic: nearest relaxed distance plus cached MST (\texttt{deliveryagent/heuristics.py}).}
-\label{fig:code-trm}
-\end{figure}
+
 
 
 \begin{lemma}
@@ -206,14 +181,9 @@ Let the move enter cells ending at $p'$. If no stop is delivered, $U$ and the MS
 We use our instance plus 20 scenarios seeded with \texttt{sha256}(sorted CMS IDs, ``scenario'', $i$), built with the generator's recipe (grid 20--24, 3--4 stops, same twists). Budgets are $1.5\times10^6$ expansions and 60\,s per run (no run hit them in the main comparison). Means are reported with 95\% Student-$t$ confidence intervals. Hardware: one CPU core, Python 3.
 
 \subsection{All algorithms}
-Table~\ref{tab:inst} shows our instance and Table~\ref{tab:ci} the 21 cities. UCS and A* are always optimal; BFS and IDS minimise moves and pay 30\% more on average; DLS returns long, costly plans; Greedy is fastest but 27\% worse. A* with TRM expands $5.4\times$ fewer nodes than UCS and uses $3\times$ less memory. IDS has the lowest node storage of the complete algorithms but re-expands $\approx$170$\times$ more nodes than A*. Fig.~\ref{fig:routes} shows the routes of A*, BFS and Greedy: A* accepts one extra move (20 vs.\ 19) to use cheaper terrain and favourable wind, saving 17\% over BFS. Fig.~\ref{fig:algci} summarises nodes expanded and memory over the 21 cities.
+Table~\ref{tab:inst} shows our instance and Table~\ref{tab:ci} the 21 cities. UCS and A* are always optimal; BFS and IDS minimise moves and pay 30\% more on average; DLS returns long, costly plans; Greedy is fastest but 27\% worse. A* with TRM expands $5.4\times$ fewer nodes than UCS and uses $3\times$ less memory. IDS has the lowest node storage of the complete algorithms but re-expands $\approx$170$\times$ more nodes than A*. Fig.~\ref{fig:routes} shows the routes of A*, BFS and Greedy: A* accepts one extra move (20 vs.\ 19) to use cheaper terrain and favourable wind, saving 17\% over BFS. Appendix Fig.~\ref{fig:algci} summarises nodes expanded and memory over the 21 cities.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.72\linewidth]{fig_algorithms_ci.pdf}
-\caption{Nodes expanded and peak memory per algorithm, mean and 95\% CI over 21 cities (log scale).}
-\label{fig:algci}
-\end{figure}
+
 
 \begin{figure}[t]
 \centering
@@ -317,7 +287,7 @@ We cap the number of nodes held in memory (Table~\ref{tab:mem}). A* needs 1372 n
 \end{table}
 
 \subsection{Price of fog}
-The online agent (A*+TRM with replanning) is compared with the full-map plan (Table~\ref{tab:fog}, Figs.~\ref{fig:fogroute} and~\ref{fig:fog}). All runs deliver every parcel. With $R=2$ the realised cost is 20.6\% higher on average (1.0\% on our instance) with 28 replans; the price falls to 4\% at $R=5$. Assuming unseen cells cost the mean seen terrain (``expected'') is consistently better than the optimistic assumption, because the agent stops counting on cheap unknown shortcuts.
+The online agent (A*+TRM with replanning) is compared with the full-map plan (Figs.~\ref{fig:fogroute} and~\ref{fig:fog}; full numbers in Appendix Table~\ref{tab:fog}). All runs deliver every parcel. With $R=2$ the realised cost is 20.6\% higher on average (1.0\% on our instance) with 28 replans; the price falls to 4\% at $R=5$. Assuming unseen cells cost the mean seen terrain (``expected'') is consistently better than the optimistic assumption, because the agent stops counting on cheap unknown shortcuts.
 
 \begin{figure}[t]
 \centering
@@ -332,23 +302,51 @@ The online agent (A*+TRM with replanning) is compared with the full-map plan (Ta
 \end{figure}
 
 
-\begin{table}[t]
-\centering
-\caption{Fog radius sweep (21 cities, mean $\pm$ 95\% CI)}
-\label{tab:fog}
-\setlength{\tabcolsep}{3pt}
-\footnotesize
-\begin{lrbox}{\fitbox}\begin{tabular}{lrlll}\toprule
-\tinput{generated/tab_fog_ci.tex}
-\bottomrule\end{tabular}\end{lrbox}\fitout
-\tabstamp
-\end{table}
+
 
 
 
 \subsection{Third twist}
-Twists are plug-ins that may rescale, redirect or forbid a move and may add a clock period or a state slot. Three candidates are implemented and switched on with \texttt{--third} (Table~\ref{tab:third}): \emph{tidal fords} (fords flood during phases 3--5 of a 6-step tide), \emph{heavy van} (cost grows with load and a loaded van resists drift) and \emph{priority deadline} (one stop within 15 moves). None makes a cell cheaper than $w(v)$, so TRM stays admissible. The group's choice will be confirmed with the instructor.
+Twists are plug-ins that may rescale, redirect or forbid a move and may add a clock period or a state slot. Three candidates are implemented and switched on with \texttt{--third} (Appendix Table~\ref{tab:third}): \emph{tidal fords} (fords flood during phases 3--5 of a 6-step tide), \emph{heavy van} (cost grows with load and a loaded van resists drift) and \emph{priority deadline} (one stop within 15 moves). None makes a cell cheaper than $w(v)$, so TRM stays admissible. The group's choice will be confirmed with the instructor.
 
+
+
+\section{Conclusion}
+Wind drift and fog turn a grid path problem into a time-dependent, partially observable multi-stop search. Our TRM heuristic is provably admissible and consistent, has no violations on 21 cities, and makes A* $5.4\times$ cheaper than UCS while keeping plans optimal. IDS is the right choice only under a tight memory cap, and inadmissible heuristics buy speed at up to 32\% extra cost. The same planner, exposed as \texttt{plan} and \texttt{cost}, is the core of our semester project. Code and all results: \url{https://github.com/anonymus10k987/OEL_AI} (\texttt{python run\_all.py}).
+
+\section*{Appendix: Code Listings and Supplementary Results}
+Screenshots of the key parts of our implementation, taken in VS Code from the repository, followed by supplementary results.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.61\linewidth]{code_costmap.png}
+\caption{Vectorised cost map and the plain-loop baseline (\texttt{deliveryagent/instance.py}).}
+\label{fig:code-costmap}
+\end{figure}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.68\linewidth]{code_wind.png}
+\caption{The wind-drift twist edits each proposed move (\texttt{deliveryagent/twists/wind.py}).}
+\label{fig:code-wind}
+\end{figure}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.72\linewidth]{code_successors.png}
+\caption{Successor function of the delivery problem (\texttt{deliveryagent/world.py}).}
+\label{fig:code-succ}
+\end{figure}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.61\linewidth]{code_astar.png}
+\caption{Main loop of the best-first search shared by UCS, Greedy and A* (\texttt{deliveryagent/search.py}).}
+\label{fig:code-astar}
+\end{figure}
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.63\linewidth]{code_trm.png}
+\caption{The TRM heuristic: nearest relaxed distance plus cached MST (\texttt{deliveryagent/heuristics.py}).}
+\label{fig:code-trm}
+\end{figure}
 \begin{table}[t]
 \centering
 \caption{Candidate third twists on our instance (A*+TRM)}
@@ -361,8 +359,24 @@ Twists are plug-ins that may rescale, redirect or forbid a move and may add a cl
 \tabstamp
 \end{table}
 
-\section{Conclusion}
-Wind drift and fog turn a grid path problem into a time-dependent, partially observable multi-stop search. Our TRM heuristic is provably admissible and consistent, has no violations on 21 cities, and makes A* $5.4\times$ cheaper than UCS while keeping plans optimal. IDS is the right choice only under a tight memory cap, and inadmissible heuristics buy speed at up to 32\% extra cost. The same planner, exposed as \texttt{plan} and \texttt{cost}, is the core of our semester project. Code and all results: \url{https://github.com/anonymus10k987/OEL_AI} (\texttt{python run\_all.py}).
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.72\linewidth]{fig_algorithms_ci.pdf}
+\caption{Nodes expanded and peak memory per algorithm, mean and 95\% CI over 21 cities (log scale).}
+\label{fig:algci}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Fog radius sweep (21 cities, mean $\pm$ 95\% CI)}
+\label{tab:fog}
+\setlength{\tabcolsep}{3pt}
+\footnotesize
+\begin{lrbox}{\fitbox}\begin{tabular}{lrlll}\toprule
+\tinput{generated/tab_fog_ci.tex}
+\bottomrule\end{tabular}\end{lrbox}\fitout
+\tabstamp
+\end{table}
 
 \begin{thebibliography}{1}
 \bibitem{aima} S.~Russell and P.~Norvig, \emph{Artificial Intelligence: A Modern Approach}, 4th~ed. Pearson, 2021.
