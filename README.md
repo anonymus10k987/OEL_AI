@@ -31,7 +31,7 @@ consistent and checked on every reachable state of 21 cities.
 ```bash
 pip install -r requirements.txt
 python run_all.py            # every table and figure in the report (about 6 minutes)
-python run_all.py --quick    # our instance only, written to results_quick/ (about 20 seconds)
+python run_all.py --quick    # our instance only, written to results_quick/ (under a minute: about 48 s measured)
 python -m pytest -q          # correctness checks
 ```
 
@@ -57,9 +57,9 @@ python run_all.py --quick --set twists.fog_partial_observability.radius=3
   crosswind ×1.0. A crosswind move onto grass or ford is pushed one more cell downwind if that cell is free.
 - **Fog.** The agent sees terrain within radius 2, plans on a belief map (unseen cells assumed free) and
   replans when new cells change its plan.
-- **Third twist.** Proposed by the group, pending instructor approval. Candidates are implemented as plug-ins
-  (`deliveryagent/twists/third_options.py`) and enabled with `python run_all.py --third tidal_fords`
-  (or `heavy_van`, `priority_deadline`).
+- **Tidal fords (our third twist, approved by the instructor).** Ford cells flood on a 6-step tide cycle
+  (high tide in phases 3, 4, 5). A move into a ford at high tide is forbidden, and the van may wait one step
+  in place. It is on by default (`deliveryagent/twists/tidal.py`); `python run_all.py --no-third` switches it off.
 
 ## Code layout
 
@@ -71,7 +71,7 @@ python run_all.py --quick --set twists.fog_partial_observability.radius=3
 | `deliveryagent/world.py` | grid world and delivery search problem |
 | `deliveryagent/search.py` | BFS, UCS, DLS, IDS, Greedy, A\* |
 | `deliveryagent/heuristics.py` | baselines, TRM, inadmissible heuristic, admissibility/consistency checker |
-| `deliveryagent/twists/` | wind drift, fog (online replanning), third-twist candidates |
+| `deliveryagent/twists/` | wind drift, fog (online replanning), tidal fords |
 | `deliveryagent/reflex.py` | simple reflex agent (why it fails) |
 | `deliveryagent/api.py` | `plan(start, goals)` and `cost(a, b)`, reused by the semester project |
 | `experiments/` | one module per report section, called by `run_all.py` |

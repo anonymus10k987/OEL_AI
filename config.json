@@ -1,23 +1,37 @@
 {
   "_comment": "Everything the system reads at run time. At the viva, change a value here (or pass --set key=value to run_all.py) and rerun.",
-
   "members": [
-    ["Amna Siddiqui", "503743"],
-    ["Faiza Ilyas", "506156"],
-    ["M. Abdullah", "505231"]
+    [
+      "Amna Siddiqui",
+      "503743"
+    ],
+    [
+      "Faiza Ilyas",
+      "506156"
+    ],
+    [
+      "M. Abdullah",
+      "505231"
+    ]
   ],
-
   "overrides": {
     "_comment": "Leave empty to use the generated instance. Examples: \"start\": [12, 10], \"delivery_stops\": [[11, 5], [13, 10], [6, 3]], \"terrain_cost\": {\"road\": 3, \"grass\": 4, \"mud\": 6, \"ford\": 7}, \"blocked\": [[5, 5]], \"unblocked\": [[0, 0]]"
   },
-
   "twists": {
     "wind_drift": {
-      "schedule": ["E", "E", "S", "S"],
+      "schedule": [
+        "E",
+        "E",
+        "S",
+        "S"
+      ],
       "headwind_factor": 1.5,
       "tailwind_factor": 0.75,
       "crosswind_factor": 1.0,
-      "drift_terrains": ["grass", "ford"]
+      "drift_terrains": [
+        "grass",
+        "ford"
+      ]
     },
     "fog_partial_observability": {
       "radius": 2,
@@ -25,22 +39,45 @@
       "unknown_cost": "optimistic"
     },
     "third_twist": {
-      "name": null,
-      "_options": "null | tidal_fords | heavy_van | priority_deadline (see deliveryagent/twists/third_options.py)",
-      "tidal_fords": {"period": 6, "high_tide_phases": [3, 4, 5]},
-      "heavy_van": {"load_alpha": 0.10, "drift_max_load": 1},
-      "priority_deadline": {"stop_index": 0, "deadline_steps": 15}
+      "name": "tidal_fords",
+      "_comment": "Our approved third twist. Set name to null to switch it off.",
+      "tidal_fords": {
+        "period": 6,
+        "high_tide_phases": [
+          3,
+          4,
+          5
+        ]
+      }
     }
   },
-
   "experiments": {
     "n_scenarios": 20,
-    "scenario_grid_size": [20, 24],
-    "scenario_stops": [3, 4],
+    "scenario_grid_size": [
+      20,
+      24
+    ],
+    "scenario_stops": [
+      3,
+      4
+    ],
     "node_budget": 1500000,
     "time_budget_s": 60,
     "inadmissible_weight": 3.0,
-    "memory_limits": [500, 1000, 2000, 5000, 10000, 20000],
-    "fog_radii": [1, 2, 3, 5, 40]
+    "memory_limits": [
+      500,
+      1000,
+      2000,
+      5000,
+      10000,
+      20000
+    ],
+    "fog_radii": [
+      1,
+      2,
+      3,
+      5,
+      40
+    ]
   }
 }

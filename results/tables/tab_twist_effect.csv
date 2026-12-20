@@ -2,3 +2,4 @@
 model,clock period,reachable states,transitions,drift transitions,optimal cost (UCS),steps
 no twists,1,2227,6802,0,72.0,17
 wind drift,4,8912,27208,3860,98.75,20
+wind + tidal fords,12,26724,103212,9366,94.75,22

@@ -4,7 +4,7 @@
     python run_all.py --quick              # our instance only, written to results_quick/ (viva: ~20 s)
     python run_all.py --set overrides.start=[12,11]          # viva parameter change
     python run_all.py --set twists.wind_drift.schedule='["N","N","E","E"]'
-    python run_all.py --third tidal_fords  # plug in a third twist
+    python run_all.py --no-third           # without the third twist (tidal fords)
 
 Outputs go to results/tables (CSV + Markdown) and results/figures (PNG + PDF);
 the console log is saved to results/console_log.txt. Every output carries the
@@ -30,13 +30,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=None)
     ap.add_argument("--set", action="append", default=[], help="key.path=JSON value, e.g. overrides.start=[3,4]")
-    ap.add_argument("--third", default=None, help="third twist name (tidal_fords | heavy_van | priority_deadline)")
+    ap.add_argument("--no-third", action="store_true", help="switch the third twist (tidal fords) off")
     ap.add_argument("--quick", action="store_true", help="our instance only, no random scenarios")
     ap.add_argument("--scenarios", type=int, default=None)
     args = ap.parse_args()
     sets = list(args.set)
-    if args.third:
-        sets.append(f"twists.third_twist.name={json.dumps(args.third)}")
+    if args.no_third:
+        sets.append("twists.third_twist.name=null")
     cfg = load_config(args.config, sets)
     if args.quick:
         cfg["experiments"]["n_scenarios"] = 0

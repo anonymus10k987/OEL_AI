@@ -5,7 +5,7 @@ State = (cell, mask, phase, extra)
   mask   bit i set when stop i is delivered
   phase  time step modulo the clock period the twists need (wind schedule ...)
   extra  tuple of slots owned by twists with has_extra=True
-Goal: every bit of mask set. Actions: N, S, E, W.
+Goal: every bit of mask set. Actions: N, S, E, W (+ wait when a twist allows it).
 """
 from math import gcd
 
@@ -29,6 +29,7 @@ class World:
         self.static_twists = [t for t in self.twists if t.static]
         self.dynamic_twists = [t for t in self.twists if not t.static]
         self.extra_twists = [t for t in self.twists if t.has_extra]
+        self.allow_wait = any(t.allows_wait for t in self.twists)
         p = 1
         for t in self.twists:
             p = p * t.period // gcd(p, t.period)
@@ -95,6 +96,11 @@ class DeliveryProblem:
                 if not W.free(to):
                     continue
                 mv = Move(a, (r, c), to, float(W.cost[to]), phase)
+                if all(t.apply(mv) for t in W.static_twists):
+                    moves.append(mv)
+            if W.allow_wait:                       # stay put for one step (e.g. wait for low tide)
+                mv = Move("wait", (r, c), (r, c), float(W.cost[r, c]), phase)
+                mv.cells = []
                 if all(t.apply(mv) for t in W.static_twists):
                     moves.append(mv)
             self._cache[key] = moves

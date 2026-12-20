@@ -39,6 +39,7 @@ class Twist:
     static = True
     has_extra = False
     min_cost_factor = 1.0
+    allows_wait = False        # True adds a 'wait' action (stay one step, pay the cell's terrain cost)
 
     def bind(self, world):
         self.world = world

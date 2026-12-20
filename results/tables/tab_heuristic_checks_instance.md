@@ -4,9 +4,9 @@ _Amna Siddiqui (503743) | Faiza Ilyas (506156) | M. Abdullah (505231)_
 
 | heuristic          |   states |   edges |   admissibility violations |   consistency violations |   mean h/h* |
 |:-------------------|---------:|--------:|---------------------------:|-------------------------:|------------:|
-| manhattan_nearest  |     8912 |   27208 |                          0 |                        0 |       0.317 |
-| manhattan_farthest |     8912 |   27208 |                          0 |                        0 |       0.399 |
-| trm                |     8912 |   27208 |                          0 |                        0 |       0.672 |
-| trm_no_mst         |     8912 |   27208 |                          0 |                        0 |       0.462 |
-| trm_manhattan      |     8912 |   27208 |                          0 |                        0 |       0.464 |
-| sum_relaxed        |     8912 |   27208 |                       1241 |                     3708 |       0.779 |
+| manhattan_nearest  |    26724 |  103212 |                          0 |                        0 |       0.310 |
+| manhattan_farthest |    26724 |  103212 |                          0 |                        0 |       0.390 |
+| trm                |    26724 |  103212 |                          0 |                        0 |       0.657 |
+| trm_no_mst         |    26724 |  103212 |                          0 |                        0 |       0.453 |
+| trm_manhattan      |    26724 |  103212 |                          0 |                        0 |       0.453 |
+| sum_relaxed        |    26724 |  103212 |                       3203 |                    10605 |       0.760 |

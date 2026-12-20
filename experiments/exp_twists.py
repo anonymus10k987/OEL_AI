@@ -1,4 +1,4 @@
-"""Twist experiments: fog (online replanning) and the candidate third twists."""
+"""Twist experiments: fog (online replanning) (the tidal-ford effect is in exp_part_a.twist_effect)."""
 import copy
 
 import numpy as np
@@ -81,24 +81,6 @@ def fog_sweep(inst, cfg, stamp):
     save_fig(fig, "fig_fog_route", stamp)
 
 
-def third_twist_demo(inst, cfg, stamp):
-    """Plug each candidate third twist in and show it changes cost / states."""
-    rows = []
-    for name in (None, "tidal_fords", "heavy_van", "priority_deadline"):
-        I = copy.copy(inst)
-        I.config = copy.deepcopy(inst.config)
-        I.config["twists"]["third_twist"]["name"] = name
-        P, _ = build_problem(I)
-        H.attach(P, "trm")
-        states, edges = H.explore_state_space(P)
-        r = S.astar(P)
-        rows.append({"third twist": name or "(none)", "clock period": P.world.period, "reachable states": len(states),
-                     "A* status": r.status, "optimal cost": r.cost if r.solved else np.nan,
-                     "steps": r.depth if r.solved else np.nan, "expanded": r.expanded})
-    save_table(df(rows), "tab_third_twist_options", "Candidate third twists plugged into our instance (A* + TRM)", stamp)
-
-
 def run(inst, cfg, stamp):
     log("\n=== Twists ===")
     fog_sweep(inst, cfg, stamp)
-    third_twist_demo(inst, cfg, stamp)

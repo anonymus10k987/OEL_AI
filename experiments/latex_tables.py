@@ -10,7 +10,7 @@ OUT = os.path.join(ROOT, "report", "generated")
 NICE = {"manhattan_nearest": "B1: Manhattan-nearest", "manhattan_farthest": "B2: Manhattan-farthest",
         "trm": "TRM (ours)", "trm_no_mst": "TRM without MST", "trm_manhattan": "TRM with Manhattan distances",
         "sum_relaxed": "sum-relaxed (inadmissible)", "memory_limit": "out of memory", "node_budget": "budget hit",
-        "ok": "solved", "tidal_fords": "tidal fords", "heavy_van": "heavy van", "priority_deadline": "priority deadline"}
+        "ok": "solved"}
 
 
 def _esc(x):
@@ -76,5 +76,3 @@ def run():
     write("tab_fog_ci", ["unknown cost", "radius", "price of fog %", "replans", "expanded"],
           {"unknown cost": "unknown", "price of fog %": "extra cost %"},
           filt=lambda d: d[d.radius.isin([1, 2, 3, 5])])
-    write("tab_third_twist_options", ["third twist", "clock period", "reachable states", "optimal cost", "steps", "expanded"],
-          {"clock period": "period", "reachable states": "states", "optimal cost": "opt. cost"}, 2)

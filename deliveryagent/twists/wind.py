@@ -45,6 +45,8 @@ class WindDrift(Twist):
         return self.schedule[t % self.period]
 
     def apply(self, move, state=None, problem=None):
+        if move.action == "wait":
+            return True                        # standing still: no wind effect
         w = self.wind_at(move.t)
         if move.action == w:
             move.cost *= self.tail

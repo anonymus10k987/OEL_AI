@@ -7,6 +7,7 @@ from deliveryagent import search as S
 from deliveryagent.api import build_problem
 from deliveryagent.instance import TERRAINS, cost_map_loop, cost_map_vectorised, time_cost_maps
 from deliveryagent.reflex import run_reflex
+from deliveryagent.twists.tidal import TidalFords
 from deliveryagent.twists.wind import WindDrift
 from deliveryagent.viz import draw_grid, draw_route, plt, route_legend, terrain_legend
 from deliveryagent.world import DeliveryProblem, World
@@ -29,11 +30,13 @@ def cost_map_speed(inst):
 
 
 def twist_effect(inst):
-    """Same instance with and without the wind twist: state-space size and optimal cost."""
+    """Same instance with no twists, wind only, and wind + tidal fords: state-space size and optimal cost."""
     lut = inst.cost_lut()
     rows = []
     wcfg = {k: v for k, v in inst.config["twists"]["wind_drift"].items() if not k.startswith("_")}
-    for label, twists in (("no twists", []), ("wind drift", [WindDrift(**wcfg)])):
+    tide = inst.config["twists"]["third_twist"]["tidal_fords"]
+    for label, twists in (("no twists", []), ("wind drift", [WindDrift(**wcfg)]),
+                          ("wind + tidal fords", [WindDrift(**wcfg), TidalFords(**tide)])):
         W = World(inst.grid, lut, twists, inst.terrain_cost)
         P = DeliveryProblem(W, inst.start, inst.stops)
         states, edges = H.explore_state_space(P)
@@ -81,5 +84,5 @@ def run(inst, stamp):
     save_table(cost_map_speed(inst), "tab_costmap_speed",
                "Cost-map construction: NumPy vectorised vs plain Python loop (median time)", stamp, ".3f")
     save_table(twist_effect(inst), "tab_twist_effect",
-               "Effect of the wind-drift twist on the state space and the optimal cost", stamp)
+               "Effect of the transition twists (wind drift, tidal fords) on the state space and the optimal cost", stamp)
     return reflex_demo(inst, stamp)

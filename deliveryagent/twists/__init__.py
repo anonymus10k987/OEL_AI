@@ -1,9 +1,10 @@
 """Builds the twist objects named by the instance and config.json."""
 from .fog import Fog
-from .third_options import OPTIONS as THIRD_OPTIONS
+from .tidal import TidalFords
 from .wind import WindDrift
 
 TRANSITION_TWISTS = {"wind_drift": WindDrift}
+THIRD_TWISTS = {"tidal_fords": TidalFords}       # our group's approved third twist
 OBSERVATION_TWISTS = {"fog_partial_observability": Fog}
 
 
@@ -28,10 +29,10 @@ def build_twists(inst):
             raise NotImplementedError(f"twist {name} is not implemented in this repo")
     third = tcfg.get("third_twist", {}) or {}
     tname = third.get("name")
-    if tname:
-        if tname not in THIRD_OPTIONS:
-            raise ValueError(f"unknown third twist {tname}; options: {list(THIRD_OPTIONS)}")
-        trans.append(THIRD_OPTIONS[tname](**third.get(tname, {})))
+    if tname:                                  # null switches it off (used for the twist-effect table)
+        if tname not in THIRD_TWISTS:
+            raise ValueError(f"unknown third twist {tname}; available: {list(THIRD_TWISTS)}")
+        trans.append(THIRD_TWISTS[tname](**_params(third, tname)))
     return trans, fog
 
 
